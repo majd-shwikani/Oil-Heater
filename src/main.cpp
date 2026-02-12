@@ -55,12 +55,16 @@ void setup() {
   pinMode(main_switch, INPUT);
   pinMode(heater_state, INPUT);
   Serial.begin(115200);
+  delay(10); 
+  Serial.println("\n\n---------------------------------");
+  Serial.println("System Booting...");
+  Serial.println("---------------------------------");
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.setTextColor(SSD1306_WHITE);
   display_icon();
   WiFi.disconnect();
   WiFi.mode(WIFI_STA);
-  WiFi.begin("Espressif", "faster_internet!");
+  WiFi.begin("Espressif", "Centrino2121");
   int num_net = 0;
   while (WiFi.status() != WL_CONNECTED) {
     Serial.print(".");
@@ -74,6 +78,10 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
   validate_internet();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("WiFi Connected! IP: ");
+    Serial.println(WiFi.localIP());
+  }
   if (offline_mode) {
     display.clearDisplay();
     display.println("Offline Mode");
@@ -153,6 +161,7 @@ void loop() {
     if (currentMillis - previousMillis_adafruit >= period_adafruit) {
       previousMillis_adafruit = currentMillis;
       if (!offline_mode && !Debug) {
+        Serial.println("Syncing data to Adafruit IO...");
         group->set("tempcom", t_com);
         group->set("tempsun", t_sun);
         group->set("tempin", t_in);

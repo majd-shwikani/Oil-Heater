@@ -20,8 +20,8 @@
 //   - Adafruit AirLift Shield -> https://www.adafruit.com/product/4285
 //   - Adafruit AirLift FeatherWing -> https://www.adafruit.com/product/4264
 
-#define WIFI_SSID ""
-#define WIFI_PASS  ""
+#define WIFI_SSID "Espressif"
+#define WIFI_PASS  "Centrino2121"
 // uncomment the following line if you are using airlift
 // #define USE_AIRLIFT
 

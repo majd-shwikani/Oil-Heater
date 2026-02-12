@@ -1,6 +1,7 @@
 #include "main.h"
 
 void OTA() {
+  Serial.println("Initializing OTA...");
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   ArduinoOTA.onStart([]() {

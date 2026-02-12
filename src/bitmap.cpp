@@ -55,6 +55,7 @@ const unsigned char logo [] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 void display_icon() {
+  Serial.println("Displaying Logo Icon...");
   display.clearDisplay();
   display.drawBitmap(0, 0, logo, 128, 32, SSD1306_WHITE);
   display.display();

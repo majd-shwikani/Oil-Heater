@@ -1,6 +1,9 @@
 #include "main.h"
 
 void handlemaster(AdafruitIO_Data *data) {
+  Serial.print("Adafruit Master Command: ");
+  Serial.println(data->toString());
+
   if (data->toString() == "ON") {
     global = true;
     stage_1 = true;
@@ -78,16 +81,21 @@ void handlemaster(AdafruitIO_Data *data) {
 }
 void handlet_com(AdafruitIO_Data * data) {
   t_com = data->toInt();
+  Serial.print("Adafruit Feed [t_com] Update: "); Serial.println(t_com);
 }
 void handlet_sun(AdafruitIO_Data * data) {
   t_sun = data->toInt();
+  Serial.print("Adafruit Feed [t_sun] Update: "); Serial.println(t_sun);
 }
 void handlet_in(AdafruitIO_Data * data) {
   t_in = data->toInt();
+  Serial.print("Adafruit Feed [t_in] Update: "); Serial.println(t_in);
 }
 void handlet_thre(AdafruitIO_Data * data) {
   t_threshold = data->toInt();
+  Serial.print("Adafruit Feed [threshold] Update: "); Serial.println(t_threshold);
 }
 void handlefuel(AdafruitIO_Data * data) {
   total_burned = data->toInt();
+  Serial.print("Adafruit Feed [fuel] Update: "); Serial.println(total_burned);
 }
