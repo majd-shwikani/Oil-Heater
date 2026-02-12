@@ -1,9 +1,4 @@
-//void handlevalve_mode(AdafruitIO_Data *data) {
-//
-//}
-////if (data->toString() == "Auto") {
-////stage_2 = true;
-//}
+#include "main.h"
 
 void handlemaster(AdafruitIO_Data *data) {
   if (data->toString() == "ON") {

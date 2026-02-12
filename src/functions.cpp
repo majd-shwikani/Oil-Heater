@@ -1,3 +1,5 @@
+#include "main.h"
+
 void selectChannel(int chnl) {
   int A = bitRead(chnl, 0);
   int B = bitRead(chnl, 1);

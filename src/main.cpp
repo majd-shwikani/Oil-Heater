@@ -1,31 +1,6 @@
-//---------------------------------------------------Version 12.00---------------------------------------------------
-//Whats New
-//Fixed burnt Oil volume accuracy
-//Added Error Code
-//Added Calibration Option
-#include "config.h"
-#include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
-#include <ESP8266WiFi.h>
-#include <WiFiUdp.h>
-#include <ArduinoOTA.h>
-#include <ESP8266WiFiMulti.h>
-#include <NTPClient.h>
-#include <WiFiUdp.h>
-#include <SmoothThermistor.h>
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 32
-#define OLED_RESET     -1
-#define muxA D6
-#define muxB D7
-#define pump_relay D8
-#define heater_relay D4
-#define valve_relay D3
-#define sensor A0
-#define heater_state D0
-#define main_switch D5
-#define prog_version 12.00
+#define DEFINE_IO
+#include "main.h"
+
 AdafruitIO_Group *group = io.group("sensors");
 AdafruitIO_Feed *master = io.feed("master");
 AdafruitIO_Feed *jsonfeed = io.feed("jsonfeed");
@@ -58,7 +33,7 @@ WiFiUDP ntpUDP;
 NTPClient timeClient(ntpUDP, "europe.pool.ntp.org", 7200, 60000);
 float t_com, t_sun, t_in;
 bool Debug = false;
-bool offline_mode, main;
+bool offline_mode, main_state;
 int bedroom = 0 ;
 bool stage_1 = false, stage_2 = false, stage_3 = false, global = false, oil_check = true, ignore_but = false, pressed = true, unpressed = true;
 unsigned long previousMillis = 0;
@@ -67,9 +42,10 @@ int previousMillis_net = 0;
 const long period_evaluate = 2000;
 const long period_adafruit = 6000;
 const long period_net = 30000;
-float t_threshold, total_burned;;
+float t_threshold, total_burned;
 int cap_1, cap_2, burned_sec;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
 void setup() {
   pinMode(valve_relay, OUTPUT);
   pinMode(pump_relay, OUTPUT);
@@ -151,6 +127,7 @@ void setup() {
   get_threshold ();
   ifft->save("System Started");
 }
+
 void loop() {
   ArduinoOTA.handle();
   unsigned long currentMillis = millis();
