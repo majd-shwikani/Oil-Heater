@@ -6,6 +6,7 @@
   var LS_BROKER = 'oilheater.broker';
   var LS_TOPIC = 'oilheater.topic';
   var LS_USER = 'oilheater.user';
+  var LS_PASS = 'oilheater.pass';
 
   function $(id) { return document.getElementById(id); }
 
@@ -474,11 +475,22 @@
     if (next && typeof next.onShow === 'function') next.onShow();
   }
 
+  function autoConnectFromStorage() {
+    if (runtime.client) return;
+    var broker = safeLocalGet(LS_BROKER);
+    var base = safeLocalGet(LS_TOPIC) || DEFAULT_BASE_TOPIC;
+    var user = safeLocalGet(LS_USER);
+    var pwd = safeLocalGet(LS_PASS);
+    if (!broker || !user || !pwd) return;
+    try {
+      if (new URL(broker).protocol !== 'wss:') return;
+    } catch (e) { return; }
+    connect(broker, base, user, pwd);
+    pwd = '';
+  }
+
   function handlePageHide() {
     dispatch('onPageHide');
-    if (runtime.client) {
-      try { if (runtime.client.options) runtime.client.options.password = ''; } catch (e) { /* ignore */ }
-    }
   }
 
   function start() {
@@ -512,13 +524,15 @@
 
     if (typeof mqtt === 'undefined') {
       setConnError('MQTT.js failed to load.');
+      return;
     }
+    autoConnectFromStorage();
   }
 
   window.OilHeater = {
     runtime: runtime,
     DEFAULT_BASE_TOPIC: DEFAULT_BASE_TOPIC,
-    STORAGE: { BROKER: LS_BROKER, TOPIC: LS_TOPIC, USER: LS_USER },
+    STORAGE: { BROKER: LS_BROKER, TOPIC: LS_TOPIC, USER: LS_USER, PASS: LS_PASS },
     safeLocalGet: safeLocalGet,
     safeLocalSet: safeLocalSet,
     safeLocalRemove: safeLocalRemove,

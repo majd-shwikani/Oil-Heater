@@ -28,7 +28,7 @@ Read this entire document before editing code.
   - TLS certificate verification is required; do **not** commit `setInsecure()` in final code.
   - MQTT username/password authentication is required (EMQX Serverless has no anonymous access); apply per-user ACLs from §5 and deny-all fallback. Anyone with the `oilheater-web` credentials can control the heater and flash firmware—protect them as admin credentials.
   - No broker credentials or WiFi credentials in git. Use gitignored `include/secrets.h`; never publish `firmware.bin` or old `.bin` files.
-  - The web page must never hardcode credentials; the user enters them at runtime, in memory only (never `localStorage`/URL/console).
+  - The web page must never hardcode credentials; the user enters them at runtime. Connection settings (including the web password) are saved in browser `localStorage` for auto-connect, and cleared by "Forget saved info" (never in URL/console).
   - The dashboard is assumed public (e.g. GitHub Pages): keep any public Pages repo limited to sanitized `web/` static assets only, vendor/pin MQTT.js with SRI if CDN, render all MQTT payloads as text (`textContent`, no `innerHTML`), and protect the GitHub/Cloudflare account with 2FA.
   - Broker auth + topic ACLs + TLS are the real access control; do not rely on hiding the public page or broker host.
 - Do not commit anything to git unless explicitly asked.
@@ -447,7 +447,7 @@ void validate_internet() {
 Static single-page dashboard shell (`web/index.html`) with three hash-routed views — `#/control`, `#/settings`, `#/admin` — backed by local `styles.css` and scripts under `web/js/` (`core.js` connection/router, `control.js`, `settings.js`, `admin.js`, `app.js`). No build step, responsive (phone + desktop). **Do not load MQTT.js from an unpinned CDN URL.**
 
 - **Views and navigation:** the header shows Control / Settings / Admin tabs and connection/device/heartbeat badges. One shared MQTT client and the in-memory password live in `core.js`, so moving between views keeps the connection without asking for the password again. Initial load opens Settings when no saved broker/username exists, otherwise Control.
-- **Settings view:** all connection configuration lives here (broker URL, base topic, web username, web password, Connect/Disconnect, Forget saved info). After connecting, fields lock until Disconnect. The password field is cleared after connecting and never stored.
+- **Settings view:** all connection configuration lives here (broker URL, base topic, web username, web password, Connect/Disconnect, Forget saved info). After connecting, fields lock until Disconnect. Credentials are stored in browser `localStorage` and reconnect automatically on load; Forget saved info clears them.
 - **Control view:** Device card, Telemetry, Events, command buttons, last command. No log console or firmware uploader.
 - **Admin view:** device gate summary, Live Serial Console, and Firmware Update. Leaving Admin stops log streaming (publishes `OFF`). Leaving Admin while an OTA upload is active prompts for confirmation and aborts the upload if confirmed. Admin is a UI grouping only; the broker web credentials remain the access control boundary.
 - Preferred: vendor MQTT.js locally in `web/vendor/mqtt.min.js` copied from a pinned release (record the exact version in a comment/README) and load it same-origin:

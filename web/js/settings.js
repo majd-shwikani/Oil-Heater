@@ -32,7 +32,7 @@
     disconnectBtn.disabled = !busy;
     connError.textContent = rt.connError || '';
     if (rt.clientConnected) {
-      setStatus('Connected. Password stays in memory for this tab only.', 'is-ok');
+      setStatus('Connected. Credentials are saved in this browser.', 'is-ok');
     } else if (rt.client) {
       setStatus(rt.reconnecting ? 'Reconnecting...' : 'Connecting...', 'is-pending');
     } else {
@@ -80,13 +80,12 @@
     OH.safeLocalSet(STORAGE.BROKER, broker);
     OH.safeLocalSet(STORAGE.TOPIC, base);
     OH.safeLocalSet(STORAGE.USER, user);
-    passInput.value = '';
+    OH.safeLocalSet(STORAGE.PASS, pwd);
     OH.connect(broker, base, user, pwd);
     pwd = '';
   });
 
   disconnectBtn.addEventListener('click', function () {
-    passInput.value = '';
     OH.disconnect();
   });
 
@@ -94,6 +93,7 @@
     OH.safeLocalRemove(STORAGE.BROKER);
     OH.safeLocalRemove(STORAGE.TOPIC);
     OH.safeLocalRemove(STORAGE.USER);
+    OH.safeLocalRemove(STORAGE.PASS);
     brokerInput.value = '';
     topicInput.value = OH.DEFAULT_BASE_TOPIC;
     userInput.value = '';
@@ -106,13 +106,12 @@
 
   OH.registerView('settings', {
     onShow: refreshConnectionUi,
-    onConnectionChanged: refreshConnectionUi,
-    onPageHide: function () { passInput.value = ''; }
+    onConnectionChanged: refreshConnectionUi
   });
 
   brokerInput.value = OH.safeLocalGet(STORAGE.BROKER);
   topicInput.value = OH.safeLocalGet(STORAGE.TOPIC) || OH.DEFAULT_BASE_TOPIC;
   userInput.value = OH.safeLocalGet(STORAGE.USER);
-  passInput.value = '';
+  passInput.value = OH.safeLocalGet(STORAGE.PASS);
   refreshConnectionUi();
 })();

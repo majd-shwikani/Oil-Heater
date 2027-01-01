@@ -31,8 +31,8 @@ To change Wi-Fi: while running, toggle `main_switch` ON/OFF 5 complete times wit
 ## 5. Connecting the Dashboard
 1. Open the dashboard from its HTTPS address, or serve the `web/` folder over local HTTPS. Use the **Control**, **Settings**, and **Admin** tabs to switch pages.
 2. Open **Settings** and enter broker URL `wss://<broker-host>:8084/mqtt` (plain `ws://` is rejected), base topic `oilheater/heater1` (default), and the web MQTT username/password.
-3. Select **Connect**. The password is kept in memory only, cleared on disconnect/refresh, and never saved by the browser.
-4. Connect once here; switching between Control and Admin keeps the connection without asking for the password again. Use **Disconnect** to end the session or **Forget saved info** to clear the saved broker URL, topic, and username.
+3. Select **Connect**. The broker URL, topic, username, and password are saved in this browser and reconnect automatically next time the page is opened.
+4. Connect once here; switching between Control and Admin keeps the connection without asking for the password again. Use **Disconnect** to end the session or **Forget saved info** to clear all saved connection info (including the password).
 5. Wait for **Connected** and **Device online** with a fresh heartbeat. The Control tab shows host, IP, firmware, uptime, signal, temperatures, threshold, oil total, stages and relay states.
 
 ## 6. Daily Operation
