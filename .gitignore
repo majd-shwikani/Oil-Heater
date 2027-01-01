@@ -4,3 +4,5 @@ include/secrets.h
 wifi.json
 CREDENTIALS.md
 emqxsl-ca.crt
+/md
+/bin
