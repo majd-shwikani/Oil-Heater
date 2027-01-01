@@ -2,6 +2,7 @@
 #include "hardware.h"
 #include "sim.h"
 #include <WiFiClientSecure.h>
+#include <WiFiClient.h>
 #include <PubSubClient.h>
 #include <ctype.h>
 
@@ -33,6 +34,7 @@ static unsigned long lastHeartbeatPublish = 0;
 static unsigned long lastMqttAttempt = 0;
 
 static bool logStreaming = false;
+static bool cloudPaused = false;
 static unsigned long lastLogKeepAlive = 0;
 static unsigned long lastLogFlush = 0;
 
@@ -158,6 +160,42 @@ bool cloudConnected() {
   return mqttClient.connected();
 }
 
+// Called when a LAN OTA starts: drop the TLS session to free RAM and stop all
+// cloud traffic until the device reboots or the LAN update fails.
+void cloudPauseForLocalOta() {
+  cloudPaused = true;
+  logStreaming = false;
+  if (mqttClient.connected()) {
+    mqttClient.disconnect();
+  }
+}
+
+void cloudResumeAfterLocalOta() {
+  cloudPaused = false;
+  logStreaming = false;
+  lastMqttAttempt = millis() - MQTT_RECONNECT_INTERVAL_MS;
+  stateDirty = true;
+  eventsDirty = true;
+  lastStatePublish = 0;
+  lastDirtyPublish = 0;
+}
+
+// Short blocking TCP reachability probe so an unreachable broker/internet does
+// not freeze the main loop (and LAN OTA) for a full TLS handshake timeout.
+static bool mqttBrokerReachable() {
+  IPAddress brokerIp;
+  if (!WiFi.hostByName(MQTT_HOST, brokerIp, MQTT_PROBE_TIMEOUT_MS)) {
+    return false;
+  }
+  WiFiClient probe;
+  probe.setTimeout(MQTT_PROBE_TIMEOUT_MS);
+  if (!probe.connect(brokerIp, MQTT_PORT)) {
+    return false;
+  }
+  probe.stop();
+  return true;
+}
+
 void cloudPublishOtaStatus(const char* status) {
   if (!status || !mqttClient.connected()) return;
   size_t len = strlen(status);
@@ -262,6 +300,7 @@ static void cloudHandleCommand(const String& cmd) {
 
 static void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (topicOta.equals(topic)) {
+    if (localOtaActive()) return;
     otaRemoteHandlePacket(payload, length);
     return;
   }
@@ -338,10 +377,12 @@ void cloudSetup() {
   mqttClient.setCallback(mqttCallback);
   mqttClient.setBufferSize(MQTT_BUFFER_SIZE);
   mqttClient.setKeepAlive(30);
+  mqttClient.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
   lastMqttAttempt = millis() - MQTT_RECONNECT_INTERVAL_MS;
 }
 
 void cloudLoop() {
+  if (cloudPaused || localOtaActive()) return;
   if (WiFi.status() != WL_CONNECTED) {
     offline_mode = true;
     logStreaming = false;
@@ -358,7 +399,9 @@ void cloudLoop() {
     if (otaRemoteActive()) return;
     if (millis() - lastMqttAttempt >= MQTT_RECONNECT_INTERVAL_MS) {
       lastMqttAttempt = millis();
-      connectMqtt();
+      if (mqttBrokerReachable()) {
+        connectMqtt();
+      }
     }
     return;
   }

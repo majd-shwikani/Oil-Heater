@@ -18,6 +18,10 @@
 #define MQTT_HEARTBEAT_INTERVAL_MS 5000UL
 #define MQTT_HEARTBEAT_TIMEOUT_MS 15000UL
 #define MQTT_RECONNECT_INTERVAL_MS 10000UL
+// Keep MQTT connection attempts short so LAN OTA stays responsive when the
+// broker/internet is unreachable.
+#define MQTT_PROBE_TIMEOUT_MS 1500UL
+#define MQTT_SOCKET_TIMEOUT_S 3
 #define MQTT_LOG_CHUNK_SIZE 512
 #define MQTT_LOG_FLUSH_INTERVAL_MS 500UL
 #define MQTT_LOG_STREAM_TIMEOUT_MS 30000UL

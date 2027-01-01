@@ -60,6 +60,8 @@ void cloudPublishEvent(const String& msg);
 void cloudMarkStateDirty();
 bool cloudConnected();
 void cloudPublishOtaStatus(const char* status);
+void cloudPauseForLocalOta();
+void cloudResumeAfterLocalOta();
 
 void display_icon();
 
@@ -77,6 +79,10 @@ String gettime();
 void get_threshold();
 void handle_button();
 
-void OTA();
+// Local (LAN) OTA via ArduinoOTA
+void ensureLocalOta();
+bool localOtaActive();
+// True while either the MQTT OTA or the LAN OTA is running.
+bool otaAnyActive();
 
 #endif

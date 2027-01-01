@@ -6,7 +6,7 @@ The controller runs the pump, oil-burner heater and solenoid valve from three te
 ## 2. Safety First
 - Follow local electrical, plumbing and fuel-burning safety rules.
 - Use a stable power supply; never remove power during a firmware update.
-- Never flash firmware while the heater is running. Use **FSHUT** for an immediate remote stop.
+- Remote and local flashes are always accepted, whatever the heater state. Starting a flash immediately switches all outputs off (same as **FSHUT**) and pauses control until the device reboots; use **FSHUT** for an immediate remote stop.
 - Wi-Fi or MQTT loss does not stop local operation; the device reconnects automatically.
 - The dashboard is a convenience control, not a replacement for safety devices.
 
@@ -59,14 +59,29 @@ Send commands to `<base>/cmd`; they are accepted only when the device is online 
 ## 7. Remote Logs
 Open the **Admin** tab and select **Start Log Stream** to receive the recent log buffer and live application output. The dashboard buffers split lines, adds browser timestamps and keeps up to 2000 lines or 100 KB. **Stop** sends OFF; the device also stops after 30 seconds without keepalive. Streaming stops if the device goes offline, OTA begins, or you leave the Admin tab. **Pause**, **Clear**, **Copy** and **Download** are available.
 
-## 8. Firmware Update (MQTT OTA)
-1. Confirm the heater is OFF and idle: system off, stages inactive, burner off, device online with a fresh heartbeat.
+## 8. Firmware Update
+
+Two independent update paths are always available: remote (MQTT OTA, works from anywhere) and local (LAN OTA, works on the same WiFi with or without internet). They do not depend on each other and both accept the update in any heater state; only one update can run at a time.
+
+### Remote update (MQTT OTA)
+1. Device online with a fresh heartbeat (see Section 5).
 2. Open the **Admin** tab. In **Firmware Update**, select the compiled `.bin` file (maximum 1 MiB) and select **Flash Firmware**; confirm. Leaving Admin during an upload asks before aborting it.
-3. Keep the tab open and power stable. The device shows `OTA Update`, receives chunks over MQTT/TLS, verifies CRC32 and acknowledges progress.
+3. Keeping the tab open and power stable, flashing starts by switching all outputs off and showing `OTA Update`; the device receives chunks over MQTT/TLS, verifies CRC32 and acknowledges progress.
 4. On success it sends `DONE`, reboots, and the dashboard waits for reconnection; the new version appears in state and events.
 5. On failure it sends `ERROR` or aborts; the old firmware keeps running. Use **Cancel** to send ABORT. Retry with a stable connection and correct file.
 
-Recovery: use 115200-baud USB serial logs, local ArduinoOTA, or USB reflash.
+### Local update (LAN OTA)
+1. The heater and your computer must be on the same WiFi network; the internet/MQTT status does not matter.
+2. Find the device on the network: use `oil-heater.local` or its IP address (shown in the dashboard state, the router's device list, or the 115200-baud serial boot log).
+3. From the project folder run:
+   `pio run -e d1_mini_ota -t upload`
+   If `oil-heater.local` does not resolve on your computer, pass the IP:
+   `pio run -e d1_mini_ota -t upload --upload-port 192.168.1.50`
+4. Flashing starts by switching all outputs off and showing `OTA Update / Do not power off`. Progress is shown on the OLED and the upload ends with an automatic reboot.
+5. Keep power stable during the upload. If it fails, the old firmware keeps running and the OLED returns to its normal screen; simply retry.
+6. Local OTA is always listening whenever WiFi is connected (it does not need a reboot or an internet connection). By default it has no password; to require one, set `LOCAL_OTA_PASSWORD` in `include/secrets.h` (same value in `upload_flags = --auth=...` in `platformio.ini`).
+
+Recovery: use 115200-baud USB serial logs, local LAN OTA, or USB reflash.
 
 ## 9. Reset and Troubleshooting
 - `WiFi Setup` on the OLED: no saved Wi-Fi; repeat Section 4.
@@ -77,7 +92,7 @@ Recovery: use 115200-baud USB serial logs, local ArduinoOTA, or USB reflash.
 
 ## 10. Administrator Setup
 1. Copy `include/secrets.example.h` to `include/secrets.h`; set broker host, CA certificate and device MQTT credentials.
-2. Build and flash: `pio run -e d1_mini -t upload`.
+2. Build and flash over USB: `pio run -e d1_mini -t upload`; later local updates over WiFi: `pio run -e d1_mini_ota -t upload` (see Section 8).
 3. Configure broker authentication and ACLs for the device and dashboard accounts.
 4. Host only static `web/` assets over HTTPS; never publish firmware binaries or `include/secrets.h`.
 5. Topics under `<base>`: `cmd`, `logcmd`, `state`, `events`, `status`, `heartbeat`, `log`, `ota`, `ota_status`, `sim`.

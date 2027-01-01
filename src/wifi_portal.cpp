@@ -312,7 +312,7 @@ static void triggerWifiReset() {
 }
 
 void wifiResetButtonLoop() {
-  if (otaRemoteActive()) return;
+  if (otaAnyActive()) return;
   unsigned long now = millis();
   if (resetCycles > 0 && now - firstCycleMs > WIFI_RESET_WINDOW_MS) {
     resetCycles = 0;

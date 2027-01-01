@@ -208,7 +208,7 @@ void get_threshold () {
   cloudPublishEvent(msg);
 }
 void handle_button() {
-  if (otaRemoteActive()) return;
+  if (otaAnyActive()) return;
   if (hwButtonOn() && !ignore_but && pressed) {
     Log.println("Button Pressed: System ON");
     global = true;

@@ -101,7 +101,7 @@
 
     otaFileInput.disabled = active;
     otaFlashBtn.disabled = active || rt.otaAwaitingReconnect || !hasFile || !sizeOk ||
-      !online || OH.heaterIsActive() || !rt.lastState;
+      !online || !rt.lastState;
     otaCancelBtn.disabled = !active;
 
     if (hasFile) {
@@ -116,7 +116,7 @@
     } else if (active) {
       otaNote.textContent = 'Update in progress. Keep this tab open.';
     } else if (!hasFile) {
-      otaNote.textContent = 'Select a firmware .bin file. Heater must be OFF before flashing.';
+      otaNote.textContent = 'Select a firmware .bin file. Starting a flash turns the heater off.';
     } else if (!sizeOk) {
       otaNote.textContent = 'File must be 1 byte to 1 MiB.';
     } else if (!rt.clientConnected) {
@@ -125,8 +125,6 @@
       otaNote.textContent = 'Waiting for a fresh device heartbeat.';
     } else if (!rt.lastState) {
       otaNote.textContent = 'Waiting for device state.';
-    } else if (OH.heaterIsActive()) {
-      otaNote.textContent = 'Turn the heater OFF before flashing.';
     } else {
       otaNote.textContent = 'Ready. Keep this tab open during upload.';
     }
@@ -584,8 +582,8 @@
       otaStatusText.textContent = 'Update failed: device is not online.';
       return;
     }
-    if (!rt.lastState || OH.heaterIsActive()) {
-      otaStatusText.textContent = 'Update failed: heater must be OFF and state must be known.';
+    if (!rt.lastState) {
+      otaStatusText.textContent = 'Update failed: device state is unknown.';
       return;
     }
     if (!file || file.size <= 0 || file.size > OTA_MAX_FIRMWARE) {
@@ -743,7 +741,7 @@
   otaFlashBtn.addEventListener('click', function () {
     if (otaFlashBtn.disabled || !otaSelectedFile) return;
     var name = OH.text(otaSelectedFile.name, 120);
-    var msg = 'Heater must be OFF. Flash ' + name + ' (' + otaSelectedFile.size +
+    var msg = 'Flashing turns the heater off first. Flash ' + name + ' (' + otaSelectedFile.size +
       ' bytes)? Device will reboot; keep this tab open.';
     if (!window.confirm(msg)) return;
     startOtaUpload(otaSelectedFile);

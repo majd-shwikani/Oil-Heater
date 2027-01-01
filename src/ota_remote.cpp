@@ -42,13 +42,13 @@ static uint32_t readUint32LE(const uint8_t* p) {
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static void clearRtcMarker() {
+void otaRtcMarkerClear() {
   OtaRtcMarker m;
   memset(&m, 0, sizeof(m));
   ESP.rtcUserMemoryWrite(0, (uint32_t*)&m, sizeof(m));
 }
 
-static void writeRtcMarker() {
+void otaRtcMarkerWrite() {
   OtaRtcMarker m;
   memset(&m, 0, sizeof(m));
   m.magic = OTA_RTC_MAGIC;
@@ -77,7 +77,7 @@ static void failOta(const char* status, const char* eventMsg) {
   otaActive = false;
   rebootPending = false;
   ackPending = false;
-  clearRtcMarker();
+  otaRtcMarkerClear();
   Serial.print("[ota] ");
   Serial.println(status ? status : "failed");
   if (status) publishStatusText(status);
@@ -90,12 +90,12 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
     publishStatusText("ERROR busy");
     return;
   }
-  if (len != 9) {
-    publishStatusText("ERROR bad packet");
+  if (localOtaActive()) {
+    publishStatusText("ERROR busy");
     return;
   }
-  if (global || stage_1 || stage_2 || stage_3 || hwBurnerOn()) {
-    publishStatusText("ERROR heater active");
+  if (len != 9) {
+    publishStatusText("ERROR bad packet");
     return;
   }
   uint32_t size = readUint32LE(payload + 1);
@@ -105,9 +105,14 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
     return;
   }
 
-  hwRelayWrite(valve_relay, LOW);
-  hwRelayWrite(heater_relay, LOW);
-  hwRelayWrite(pump_relay, LOW);
+  // Flashing ignores every heater state: always force all outputs off and
+  // clear the control state before writing anything to flash.
+  hwRelaysAllOff();
+  global = false;
+  stage_1 = false;
+  stage_2 = false;
+  stage_3 = false;
+  cloudMarkStateDirty();
 
   display.clearDisplay();
   display.setTextSize(1);
@@ -117,7 +122,7 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
   display.println("Do not power off");
   display.display();
 
-  writeRtcMarker();
+  otaRtcMarkerWrite();
   otaSize = size;
   otaExpectedCrc = crc;
   otaCrc = 0xFFFFFFFFUL;
@@ -128,7 +133,7 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
   lastAckMs = millis();
 
   if (!Update.begin(otaSize)) {
-    clearRtcMarker();
+    otaRtcMarkerClear();
     publishStatusText("ERROR begin failed");
     Serial.println("[ota] Update.begin failed");
     return;
@@ -269,6 +274,6 @@ bool otaRemoteReadBootResult(char* oldVersion, size_t maxLen) {
     strncpy(oldVersion, m.oldVersion, maxLen - 1);
     oldVersion[maxLen - 1] = '\0';
   }
-  clearRtcMarker();
+  otaRtcMarkerClear();
   return true;
 }

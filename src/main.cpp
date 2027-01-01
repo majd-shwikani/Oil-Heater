@@ -101,9 +101,7 @@ void setup() {
     delay(2000);
   }
 
-  if (!offline_mode) {
-    OTA();
-  }
+  ensureLocalOta();
 
   cloudSetup();
   cloudPublishEvent("System Started");
@@ -151,7 +149,11 @@ void loop() {
     return;
   }
 
-  ArduinoOTA.handle();
+  ensureLocalOta();
+  // One flash at a time: LAN OTA is only served while no MQTT OTA is active.
+  if (!otaRemoteActive()) {
+    ArduinoOTA.handle();
+  }
   MDNS.update();
   wifiResetButtonLoop();
 
@@ -161,7 +163,7 @@ void loop() {
   }
 
   unsigned long currentMillis = millis();
-  if (!otaRemoteActive()) {
+  if (!otaAnyActive()) {
     if (global) {
       if (currentMillis - previousMillis >= period_evaluate) {
         previousMillis = currentMillis;
