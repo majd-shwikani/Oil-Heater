@@ -1,46 +1,38 @@
-#define DEFINE_IO
 #include "main.h"
+#include <ESP8266mDNS.h>
+#include <time.h>
 
-AdafruitIO_Group *group = io.group("sensors");
-AdafruitIO_Feed *master = io.feed("master");
-AdafruitIO_Feed *jsonfeed = io.feed("jsonfeed");
-AdafruitIO_Feed *espupdate = io.feed("espupdate");
-//AdafruitIO_Feed *temp_threshold = io.feed("temp_threshold");
-AdafruitIO_Feed *fuel = io.feed("fuel");
-AdafruitIO_Feed *ifft = io.feed("ifft", "majd_shoekane");
-SmoothThermistor ntc0(sensor,              // the analog pin to read from
-                      ADC_SIZE_10_BIT, // the ADC size
-                      12890,           // the nominal resistance
-                      9910,           // the series resistance
-                      3950,            // the beta coefficient of the thermistor
-                      19,              // the temperature for nominal resistance
-                      10);             // the number of samples to take for each measurement
-SmoothThermistor ntc1(sensor,              // the analog pin to read from
-                      ADC_SIZE_10_BIT, // the ADC size
-                      12910,           // the nominal resistance
-                      10940,           // the series resistance
-                      3950,            // the beta coefficient of the thermistor
-                      19,              // the temperature for nominal resistance
-                      10);             // the number of samples to take for each measurement
-SmoothThermistor ntc2(sensor,              // the analog pin to read from
-                      ADC_SIZE_10_BIT, // the ADC size
-                      11570,           // the nominal resistance
-                      9990,           // the series resistance
-                      3950,            // the beta coefficient of the thermistor
-                      19,              // the temperature for nominal resistance
-                      10);             // the number of samples to take for each measurement
+SmoothThermistor ntc0(sensor,
+                      ADC_SIZE_10_BIT,
+                      12890,
+                      9910,
+                      3950,
+                      19,
+                      10);
+SmoothThermistor ntc1(sensor,
+                      ADC_SIZE_10_BIT,
+                      12910,
+                      10940,
+                      3950,
+                      19,
+                      10);
+SmoothThermistor ntc2(sensor,
+                      ADC_SIZE_10_BIT,
+                      11570,
+                      9990,
+                      3950,
+                      19,
+                      10);
 WiFiUDP ntpUDP;
 NTPClient timeClient(ntpUDP, "europe.pool.ntp.org", 7200, 60000);
 float t_com, t_sun, t_in;
 bool Debug = false;
-bool offline_mode, main_state;
-int bedroom = 0 ;
+bool offline_mode;
+int bedroom = 0;
 bool stage_1 = false, stage_2 = false, stage_3 = false, global = false, oil_check = true, ignore_but = false, pressed = true, unpressed = true;
 unsigned long previousMillis = 0;
-int previousMillis_adafruit = 0;
 int previousMillis_net = 0;
 const long period_evaluate = 2000;
-const long period_adafruit = 6000;
 const long period_net = 30000;
 float t_threshold, total_burned;
 int cap_1, cap_2, burned_sec;
@@ -54,65 +46,79 @@ void setup() {
   pinMode(muxB, OUTPUT);
   pinMode(main_switch, INPUT);
   pinMode(heater_state, INPUT);
-  Serial.begin(115200);
-  delay(10); 
-  Serial.println("\n\n---------------------------------");
-  Serial.println("System Booting...");
-  Serial.println("---------------------------------");
+  Log.begin(115200);
+  delay(10);
+  Log.println("\n\n---------------------------------");
+  Log.println("System Booting...");
+  Log.println("---------------------------------");
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.setTextColor(SSD1306_WHITE);
   display_icon();
-  WiFi.disconnect();
-  WiFi.mode(WIFI_STA);
-  WiFi.begin("Espressif", "Centrino2121");
-  int num_net = 0;
-  while (WiFi.status() != WL_CONNECTED) {
-    Serial.print(".");
-    delay(500);
-    num_net++;
-    if (num_net == 70) {
-      Serial.println("Offline Mode");
-      break;
-    }
+
+  wifiPortalBegin();
+  if (wifiPortalActive()) {
+    offline_mode = true;
+    digitalWrite(valve_relay, LOW);
+    digitalWrite(heater_relay, LOW);
+    digitalWrite(pump_relay, LOW);
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setCursor(0, 0);
+    display.println("WiFi Setup");
+    display.println("Oil Heater");
+    display.println("192.168.4.1");
+    display.println("oil-heater.local");
+    display.display();
+    return;
   }
-  WiFi.setAutoReconnect(true);
-  WiFi.persistent(true);
+
   validate_internet();
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("WiFi Connected! IP: ");
-    Serial.println(WiFi.localIP());
+    if (!MDNS.begin(MDNS_HOSTNAME)) {
+      Log.println("mDNS start failed");
+    }
   }
+
+  configTime(0, 0, "europe.pool.ntp.org");
+  unsigned long timeStart = millis();
+  while (time(nullptr) < 1600000000 && millis() - timeStart < 10000UL) {
+    delay(200);
+  }
+  if (time(nullptr) >= 1600000000) {
+    Log.println("Time synced");
+  } else {
+    Log.println("Time sync failed, continuing");
+  }
+  timeClient.begin();
+  timeClient.update();
+
   if (offline_mode) {
     display.clearDisplay();
     display.println("Offline Mode");
     display.display();
     delay(2000);
   }
+
   if (!offline_mode) {
     OTA();
-    io.connect();
-    master->onMessage(handlemaster);
-    group->onMessage("tempcom", handlet_com);
-    group->onMessage("tempsun", handlet_sun);
-    group->onMessage("tempin", handlet_in);
-    //temp_threshold->onMessage(handlet_thre);
-    fuel->onMessage(handlefuel);
-    Serial.println("Connecting Adafruit");
-    timeClient.begin();
-    num_net = 0;
-    while (io.status() < AIO_CONNECTED) {
-      delay(500);
-      num_net++;
-      if (num_net == 70) {
-        Serial.println("Offline Mode");
-        break;
-      }
-    }
-    if (Debug)
-      group->get();
-    //temp_threshold->get();
-    fuel->get();
   }
+
+  cloudSetup();
+  cloudPublishEvent("System Started");
+
+  char oldVersion[16];
+  if (otaRemoteReadBootResult(oldVersion, sizeof(oldVersion))) {
+    char currentVersion[16];
+    snprintf(currentVersion, sizeof(currentVersion), "%.2f", (double)prog_version);
+    char msg[80];
+    if (strcmp(oldVersion, currentVersion) != 0) {
+      snprintf(msg, sizeof(msg), "Firmware Updated To %s", currentVersion);
+    } else {
+      snprintf(msg, sizeof(msg), "OTA Finished (version unchanged)");
+    }
+    cloudPublishEvent(msg);
+  }
+
   display.clearDisplay();
   display.setCursor(0, 0);
   display.setTextSize(2);
@@ -123,8 +129,8 @@ void setup() {
   delay(1000);
   display.clearDisplay();
   display.setCursor(0, 0);
-  display.setTextSize(1.5);
-  display.println(io.statusText());
+  display.setTextSize(1);
+  display.println(offline_mode ? "Offline" : "WiFi OK");
   display.display();
   delay(3000);
   display.clearDisplay();
@@ -132,55 +138,53 @@ void setup() {
   display.setCursor(20, 0);
   display.println("Ready");
   display.display();
-  get_threshold ();
-  ifft->save("System Started");
+  get_threshold();
 }
 
 void loop() {
-  ArduinoOTA.handle();
-  unsigned long currentMillis = millis();
-  if (global) {
-    if (currentMillis - previousMillis >= period_evaluate) {
-      previousMillis = currentMillis;
-      if (!Debug)
-        temp_get();
-      interface();
-      if (stage_1) {
-        stage_1_func();
-        Serial.println("Stage 1 Active");
-      }
-      if (stage_2 && t_sun >= t_threshold) {
-        stage_2_func() ;
-        Serial.println("Stage 2 Active");
-      }
-      if (stage_3 && t_sun >= t_threshold) {
-        stage_3_func() ;
-        Serial.println("Stage 3 Active");
-      }
-    }
-    if (currentMillis - previousMillis_adafruit >= period_adafruit) {
-      previousMillis_adafruit = currentMillis;
-      if (!offline_mode && !Debug) {
-        Serial.println("Syncing data to Adafruit IO...");
-        group->set("tempcom", t_com);
-        group->set("tempsun", t_sun);
-        group->set("tempin", t_in);
-        if (digitalRead(heater_state) == HIGH)
-          group->set("burner", 0);
-        if (digitalRead(heater_state) == LOW)
-          group->set("burner", 1);
-        group->set("valvepos", digitalRead(valve_relay));
-        group->save();
-      }
-    }
+  if (wifiPortalActive()) {
+    wifiPortalLoop();
+    wifiResetButtonLoop();
+    digitalWrite(valve_relay, LOW);
+    digitalWrite(heater_relay, LOW);
+    digitalWrite(pump_relay, LOW);
+    return;
   }
+
+  ArduinoOTA.handle();
+  MDNS.update();
+  wifiResetButtonLoop();
+
+  unsigned long currentMillis = millis();
+  if (!otaRemoteActive()) {
+    if (global) {
+      if (currentMillis - previousMillis >= period_evaluate) {
+        previousMillis = currentMillis;
+        if (!Debug)
+          temp_get();
+        interface();
+        if (stage_1) {
+          stage_1_func();
+          Log.println("Stage 1 Active");
+        }
+        if (stage_2 && t_sun >= t_threshold) {
+          stage_2_func();
+          Log.println("Stage 2 Active");
+        }
+        if (stage_3 && t_sun >= t_threshold) {
+          stage_3_func();
+          Log.println("Stage 3 Active");
+        }
+      }
+    }
+    handle_button();
+  }
+
   if (currentMillis - previousMillis_net >= period_net) {
     previousMillis_net = currentMillis;
     validate_internet();
   }
-  if (!offline_mode)
-    io.run();
-  handle_button();
   calc_oil();
   timeClient.update();
+  cloudLoop();
 }

@@ -1,2 +1,4 @@
 /.pio
 /Testing-Pins/.pio
+include/secrets.h
+wifi.json
