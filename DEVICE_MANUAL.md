@@ -1,7 +1,7 @@
 # Oil Heater Device Manual
 
 ## 1. Overview
-The controller runs the pump, oil-burner heater and solenoid valve from three temperature sensors. Operate it locally with the physical button and OLED display, or remotely through the browser dashboard over MQTT/TLS. Wi-Fi credentials are stored on the device; MQTT broker settings are compiled into the firmware.
+The controller runs the pump, oil-burner heater and solenoid valve from three temperature sensors. Operate it locally with the physical button and OLED display, or remotely through the browser dashboard over MQTT/TLS. The dashboard has three tabs: **Control**, **Settings**, and **Admin**. Wi-Fi credentials are stored on the device; MQTT broker settings are compiled into the firmware.
 
 ## 2. Safety First
 - Follow local electrical, plumbing and fuel-burning safety rules.
@@ -29,10 +29,11 @@ The ESP8266 controller has an OLED display, three thermistors, relay outputs and
 To change Wi-Fi: while running, toggle `main_switch` ON/OFF 5 complete times within 10 seconds. Outputs turn OFF, saved Wi-Fi is erased, and the device restarts in AP mode.
 
 ## 5. Connecting the Dashboard
-1. Open the dashboard from its HTTPS address, or serve the `web/` folder over local HTTPS.
-2. Enter broker URL `wss://<broker-host>:8084/mqtt` (plain `ws://` is rejected), base topic `oilheater/heater1` (default), and the web MQTT username/password.
-3. Select **Connect**. The password is kept in memory only and cleared after connecting and on disconnect.
-4. Wait for **Broker connected** and **Device online** with a fresh heartbeat. The state card shows firmware, IP, uptime, signal, temperatures, threshold, oil total, stages and relay states.
+1. Open the dashboard from its HTTPS address, or serve the `web/` folder over local HTTPS. Use the **Control**, **Settings**, and **Admin** tabs to switch pages.
+2. Open **Settings** and enter broker URL `wss://<broker-host>:8084/mqtt` (plain `ws://` is rejected), base topic `oilheater/heater1` (default), and the web MQTT username/password.
+3. Select **Connect**. The password is kept in memory only, cleared on disconnect/refresh, and never saved by the browser.
+4. Connect once here; switching between Control and Admin keeps the connection without asking for the password again. Use **Disconnect** to end the session or **Forget saved info** to clear the saved broker URL, topic, and username.
+5. Wait for **Connected** and **Device online** with a fresh heartbeat. The Control tab shows host, IP, firmware, uptime, signal, temperatures, threshold, oil total, stages and relay states.
 
 ## 6. Daily Operation
 
@@ -56,11 +57,11 @@ Send commands to `<base>/cmd`; they are accepted only when the device is online 
 | `reboot` | Restart controller |
 
 ## 7. Remote Logs
-Select **Start Log Stream** in the dashboard to receive the recent log buffer and live application output. The dashboard buffers split lines, adds browser timestamps and keeps up to 2000 lines or 100 KB. **Stop** sends OFF; the device also stops after 30 seconds without keepalive. Streaming stops if the device goes offline or OTA begins. **Pause**, **Clear**, **Copy** and **Download** are available.
+Open the **Admin** tab and select **Start Log Stream** to receive the recent log buffer and live application output. The dashboard buffers split lines, adds browser timestamps and keeps up to 2000 lines or 100 KB. **Stop** sends OFF; the device also stops after 30 seconds without keepalive. Streaming stops if the device goes offline, OTA begins, or you leave the Admin tab. **Pause**, **Clear**, **Copy** and **Download** are available.
 
 ## 8. Firmware Update (MQTT OTA)
 1. Confirm the heater is OFF and idle: system off, stages inactive, burner off, device online with a fresh heartbeat.
-2. In **Firmware Update**, select the compiled `.bin` file (maximum 1 MiB) and select **Flash Firmware**; confirm.
+2. Open the **Admin** tab. In **Firmware Update**, select the compiled `.bin` file (maximum 1 MiB) and select **Flash Firmware**; confirm. Leaving Admin during an upload asks before aborting it.
 3. Keep the tab open and power stable. The device shows `OTA Update`, receives chunks over MQTT/TLS, verifies CRC32 and acknowledges progress.
 4. On success it sends `DONE`, reboots, and the dashboard waits for reconnection; the new version appears in state and events.
 5. On failure it sends `ERROR` or aborts; the old firmware keeps running. Use **Cancel** to send ABORT. Retry with a stable connection and correct file.
@@ -70,7 +71,7 @@ Recovery: use 115200-baud USB serial logs, local ArduinoOTA, or USB reflash.
 ## 9. Reset and Troubleshooting
 - `WiFi Setup` on the OLED: no saved Wi-Fi; repeat Section 4.
 - Dashboard waiting/offline: check power, 2.4 GHz Wi-Fi, broker URL, web credentials, device status/heartbeat, CA certificate and ACLs.
-- Commands disabled: wait for a fresh heartbeat; controls are blocked while offline, stale or during OTA.
+- Commands disabled: connect in **Settings** and wait for a fresh heartbeat; controls are blocked while offline, stale or during OTA.
 - Wi-Fi reset: 5 toggles within 10 seconds; this erases Wi-Fi only, not firmware or broker settings.
 - Offline: local control continues; MQTT reconnects automatically.
 

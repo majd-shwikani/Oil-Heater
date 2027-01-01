@@ -443,8 +443,13 @@ void validate_internet() {
 - Replace `Serial` with `Log` for OTA status lines (not per-publish path; safe).
 - Remote OTA is implemented separately in §4.12; do not mix it into `OTA.cpp`.
 
-### 4.11 Web dashboard — `web/index.html` (new)
-Single static HTML page (plus vendored MQTT.js), no build step, responsive (phone + desktop). **Do not load MQTT.js from an unpinned CDN URL.**
+### 4.11 Web dashboard — `web/` static app (new)
+Static single-page dashboard shell (`web/index.html`) with three hash-routed views — `#/control`, `#/settings`, `#/admin` — backed by local `styles.css` and scripts under `web/js/` (`core.js` connection/router, `control.js`, `settings.js`, `admin.js`, `app.js`). No build step, responsive (phone + desktop). **Do not load MQTT.js from an unpinned CDN URL.**
+
+- **Views and navigation:** the header shows Control / Settings / Admin tabs and connection/device/heartbeat badges. One shared MQTT client and the in-memory password live in `core.js`, so moving between views keeps the connection without asking for the password again. Initial load opens Settings when no saved broker/username exists, otherwise Control.
+- **Settings view:** all connection configuration lives here (broker URL, base topic, web username, web password, Connect/Disconnect, Forget saved info). After connecting, fields lock until Disconnect. The password field is cleared after connecting and never stored.
+- **Control view:** Device card, Telemetry, Events, command buttons, last command. No log console or firmware uploader.
+- **Admin view:** device gate summary, Live Serial Console, and Firmware Update. Leaving Admin stops log streaming (publishes `OFF`). Leaving Admin while an OTA upload is active prompts for confirmation and aborts the upload if confirmed. Admin is a UI grouping only; the broker web credentials remain the access control boundary.
 - Preferred: vendor MQTT.js locally in `web/vendor/mqtt.min.js` copied from a pinned release (record the exact version in a comment/README) and load it same-origin:
 ```html
 <script src="vendor/mqtt.min.js"></script>
@@ -454,7 +459,7 @@ Single static HTML page (plus vendored MQTT.js), no build step, responsive (phon
 Requirements:
 - Dark, clean responsive UI; may reuse the visual style from `C:\Users\Majd Shwikani\Documents\PlatformIO\Projects\Lumina\Webpage\index.html` (cards, status badges, CSS variables), but keep the Oil-Heater control set.
 - Treat all MQTT payloads (`state`, `events`, `log`, `ota_status`) as untrusted text: render via `textContent`/DOM nodes, never `innerHTML`/`eval`; wrap `JSON.parse` in try/catch; cap message/field lengths. Log/event text must never be able to inject HTML/JS or steal entered credentials.
-- Connection panel (shown until connected, also editable to change broker):
+- Connection panel (Settings view; editable to change broker after Disconnect, and reachable via the `#/settings` deep link):
   - Broker URL: empty input with placeholder `wss://<emqx-host>:8084/mqtt`; do **not** hardcode or prefill the real EMQX host in public page source.
   - Base topic (default `oilheater/heater1`)
   - Web username (e.g. `oilheater-web`)
@@ -477,21 +482,21 @@ Requirements:
      - `log` -> append raw text to console `<pre>`; cap stored lines (~2000) to avoid browser memory issues; auto-scroll unless paused.
      - `ota_status` -> drive the Firmware Update card progress/status (§4.12).
    - Device identity UI: use `state.host` (`oil-heater.local`) as the friendly device name/link where applicable; show `state.ip` as secondary info only (mDNS `.local` may not resolve from outside the LAN, so dashboard still works remotely over MQTT).
-- Controls — publish raw command string to `base/cmd`:
+- Controls (Control view) — publish raw command string to `base/cmd`:
   - System ON (`ON`), System OFF (`OFF`), Force Shutdown (`FSHUT`) with confirm dialog, Pump/Solenoid ON (`SOL ON`), Pump/Solenoid OFF (`SOL OFF`), Valve UP (`UP`), Valve DOWN (`DOWN`), Show Temp (`SHOW TEMP`), Bedroom / Stage 3 (`3`), Display On (`Display On`), Display Off (`Display Off`), Debug On (`Debug On`), Debug Off (`Debug Off`), Reboot (`reboot`) with confirm dialog.
   - Show last command sent / timestamp; disable/confirm dangerous actions when broker disconnected.
-- Live Serial Console (Option 1 — on-demand only):
+- Live Serial Console in the Admin view (Option 1 — on-demand only):
   - Buttons: Start/Stop Log Stream, Pause/Resume, Clear, Copy, Download `.txt`.
   - Console starts idle; do **not** automatically publish `ON` when the page loads. User must click Start.
   - Start: publish `ON` to `base/logcmd`; repeat `ON` every 15 s (keepalive); Stop: publish `OFF` and stop timer.
   - On `pagehide` / `beforeunload`: publish `OFF` (best effort; device also times out after 30 s).
   - If MQTT disconnects: stop keepalive timer, mark stream inactive (device also clears streaming on MQTT disconnect and 30 s timeout). If the page reconnects while the user wants streaming, require a fresh Start click for clarity.
-  - While streaming, UI must clearly indicate "log stream active"; otherwise "idle".
+  - While streaming, UI must clearly indicate "Streaming"; otherwise "Idle".
   - Handle chunked text correctly: MQTT `log` chunks are arbitrary byte boundaries, not line boundaries. Keep a `lineBuffer` in JS; split on `\n` (strip trailing `\r`), render only complete lines, and keep the remainder until the next chunk; flush remainder on Stop/Clear. On new stream start, clear previous lineBuffer/output.
   - Timestamps: prefix each rendered complete line with browser-local receive time `[HH:MM:SS]` in a separate visual span/column. Do not modify the raw text stored for copy/download if keeping raw is simpler; if download includes timestamps, clearly note they are receive times, not device emission times. Backlog lines all receive the time the stream started and are labeled as backlog/earlier if practical.
   - Preserve raw serial format for lines (including messages like `Temperatures -> Sun: ...`); auto-scroll unless paused. Cap console history (~2000 lines or ~100 KB) to avoid browser memory growth; drop oldest displayed lines when capped. Copy/Download exports the retained console text as `.txt`.
   - Events panel is separate from the live console: retain last 5 device-timestamped events from `base/events`; console shows raw Serial stream only.
-- On-demand Firmware Update card (details in §4.12): file picker for `firmware.bin`, size display, Flash button with confirmation, progress bar/status, Cancel button; disabled while disconnected/offline or when `state` shows the heater is active (`global`, `stage_1/2/3`, `burner`). Never auto-flash; user must select a file and click Flash each time. Stop log streaming / disable controls while an OTA upload is active; keep the tab open (~30–90 s) and show upload failures/timeouts clearly. After `DONE`, wait for reconnect and show new `state.fw`.
+- On-demand Firmware Update card in the Admin view (details in §4.12): file picker for `firmware.bin`, size display, Flash button with confirmation, progress bar/status, Cancel button; disabled while disconnected/offline or when `state` shows the heater is active (`global`, `stage_1/2/3`, `burner`). Never auto-flash; user must select a file and click Flash each time. Stop log streaming / disable controls while an OTA upload is active; keep the tab open (~30–90 s) and show upload failures/timeouts clearly. After `DONE`, wait for reconnect and show new `state.fw`.
 - Deployment security:
   - **Public GitHub Pages requires a public repo. Never push the main Oil-Heater repo (or its history) to a public Pages repo.** Create a dedicated, sanitized repo containing only `web/` static assets (`index.html`, vendored `mqtt.min.js`, optional CSS/icons) — no `include/config.h`, no `include/secrets.h`, no `.pio/`, no `firmware.bin`, no existing `.bin` files (`11.52.ino.d1_mini.bin`, `Oil_Heater_V_11.5.ino.d1_mini.bin`), no build logs, no docs with credentials. Never add secret values to that repo at any point in its history.
   - Preferred if keeping source private: deploy `web/` to **Cloudflare Pages** via direct upload (or a private build) so only static files are published. Do not rely on obscurity; broker auth/ACL is the real access control.
@@ -568,7 +573,7 @@ Packet sizing: topic `oilheater/heater1/ota` (21 chars) + MQTT header/topic leng
 RTC result after reboot:
 - `main.cpp` setup reads the RTC marker after `cloudSetup()`; if magic is valid and `oldVersion` was stored: if current `prog_version` differs from oldVersion, publish `"Firmware Updated To <fw>"`; otherwise `"OTA Finished (version unchanged)"`. Clear marker. This tells the dashboard whether the uploaded firmware actually booted.
 
-#### Dashboard uploader (`web/index.html`)
+#### Dashboard uploader (Admin view in `web/index.html` + `web/js/admin.js`)
 
 - **Firmware Update card:** `<input type="file" accept=".bin">`, selected filename + size, **Flash Firmware** button with confirm dialog ("Heater must be OFF. Flash <file>? Device will reboot; keep this tab open."), progress bar/percent/bytes, status line, **Cancel** button. Disable Flash when MQTT disconnected/status offline or last `state` shows heater active (`global`, `stage_1/2/3`, `burner != 0` → tell user to turn it off). Never auto-select or auto-send; flashing starts only after explicit file selection + click.
 - On Flash: stop log stream first (publish `OFF` to `logcmd`, stop keepalive); subscribe already active to `base/ota_status`; read file as `ArrayBuffer`; reject empty or > `1048576` bytes (warn/disable; device also enforces); compute CRC32.
@@ -774,7 +779,7 @@ Threat model: the dashboard is static and may be hosted on a **public** URL/repo
 - Dashboard HTML/JS contains no credentials, no hardcoded real EMQX host, and no password persisted in `localStorage`/`sessionStorage`/cookies/URL.
 - MQTT.js is vendored locally at a pinned version (or loaded from a pinned URL with SRI + `crossorigin`); no floating CDN URL, no analytics/third-party scripts.
 - All MQTT payload text is rendered with `textContent`/DOM nodes; grep shows no `innerHTML`/`eval`/`document.write` use with message/state/event/log data.
-- Public Pages repo (if used) contains only `web/` static assets and its history/tree has no `include/config.h`, `include/secrets.h`, `.pio/`, `firmware.bin`, old `.bin` files, or credential docs.
+    - Public Pages repo (if used) contains only `web/` static assets (`index.html`, `styles.css`, `js/`, `vendor/`) and its history/tree has no `include/config.h`, `include/secrets.h`, `.pio/`, `firmware.bin`, old `.bin` files, or credential docs.
 
 ### Functional tests
 1. **Boot**: boot logs appear on USB `Serial`; after WiFi + NTP time sync, MQTT connects over TLS 8883 using CA cert (no insecure), `status=online` retained visible in MQTTX, `state` retained every ~6 s, `heartbeat` non-retained every ~5 s (and immediately on connect), `events` retained contains `System Started`/threshold. Verify `oil-heater.local` resolves on the LAN in station mode (and `http://oil-heater.local` works in AP mode), with IP fallback still present in `state`.
@@ -788,7 +793,7 @@ Threat model: the dashboard is static and may be hosted on a **public** URL/repo
    - Disconnect MQTT/WiFi -> `logStreaming` cleared; local control continues; ring keeps latest 2 KB and backlog resumes on next start.
    - No feedback loop: log publishing does not generate new log lines continuously; publish rate stays <= 2 msg/s while streaming and zero when idle.
    - Ring overflow: generate >2 KB of prints while stream off; oldest bytes are dropped and only the last 2 KB is sent as backlog.
-4. **Dashboard**: open from a phone over cellular data via Cloudflare/GitHub Pages HTTPS; connect with web credentials; controls work; state/events/log render; offline badge toggles if device disconnects.
+4. **Dashboard**: open from a phone over cellular data via Cloudflare/GitHub Pages HTTPS; connect with web credentials in Settings; switch Control ↔ Settings ↔ Admin without being asked for the password again; controls work; state/events/log render; leaving Admin stops the log stream; leaving Admin during an OTA upload prompts and aborts if confirmed; offline badge toggles if device disconnects; refresh clears the password and returns to the saved config.
 5. **Offline/local safety**: disconnect WiFi/router or stop broker; local button and stage logic continue; reconnect loop restores MQTT without reboot; relay states unchanged on disconnect.
 6. **LWT**: power off/reset ESP; dashboard shows `offline` retained status.
 7. **Memory/stability**: monitor free heap over several minutes of connected operation and log streaming; no crash/watchdog reset; connection stable; no unbounded `String` growth in loop.
@@ -849,7 +854,7 @@ All of the above pass, the physical device still behaves exactly like before for
 6. Update `src/main.cpp`, `src/functions.cpp`, `src/OTA.cpp` (remove Adafruit, wire cloud and WiFi portal/reset loop, replace Serial with Log, add NTP system time, add OTA idle/command guards and RTC result event).
 7. Add `include/ota_remote.h` + `src/ota_remote.cpp` per §4.12 (binary protocol, CRC32, `Update` writes, ACK batching, timeout/abort, RTC marker, reboot on success); wire `otaRemoteInit`/`otaRemoteLoop`/callback into `cloud.cpp` and `main.cpp`.
 8. Strip dead code per §4.14 (`ifft`, Adafruit objects/handlers, unused globals/telemetry sync). Build with `pio run -e d1_mini`; fix compile errors; verify with `grep` no Adafruit/`ifft` leftovers, no dead legacy symbols, and no hardcoded WiFi credentials; check firmware size fits OTA sketch slot.
-9. Create `web/index.html` dashboard matching the topic/payload contract, command table, Option 1 log console behavior (idle by default, keepalive, line buffering, timestamps, cap, download), on-demand MQTT OTA uploader card (file picker, CRC32, throttled windowed chunks, ACK/retry, progress, cancel, error handling), and all §4.11/§6 security requirements (vendored pinned MQTT.js, in-memory password only, `textContent` rendering, no hardcoded host, CSP, safe public Pages deployment).
+9. Create the `web/` static dashboard shell (`index.html`, `styles.css`, `js/core.js`, `js/control.js`, `js/settings.js`, `js/admin.js`, `js/app.js`) with Control/Settings/Admin routed views matching the topic/payload contract, command table, Option 1 log console behavior (idle by default, keepalive, line buffering, timestamps, cap, download), on-demand MQTT OTA uploader card (file picker, CRC32, throttled windowed chunks, ACK/retry, progress, cancel, error handling), and all §4.11/§6 security requirements (vendored pinned MQTT.js, in-memory password shared across views only, `textContent` rendering, no hardcoded host, CSP, safe public Pages deployment).
 10. Run through §7 tests (especially WiFi AP provisioning + 5-toggle reset, remote serial logs Option 1, on-demand MQTT firmware update, dead-code cleanup, and security/ACL/public hosting); verify the public Pages repo contains only sanitized static assets; document any deviations or limitations in final summary.
 
 Keep code style consistent with the existing project (2-space indentation, minimal comments, no unrelated refactors).

@@ -3,1421 +3,313 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Oil Heater Dashboard</title>
-<style>
-:root {
-  --bg: #0b1014; --panel: #131a21; --panel-2: #18222c; --border: #263442;
-  --text: #e7eef4; --muted: #8fa2b3; --accent: #3fb5ff;
-  --warn: #ffb84d; --danger: #ff6b6b; --off: #4b5b69; --ok: #43d17a;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.45; padding: 16px; }
-h1, h2 { margin: 0; font-weight: 650; }
-h1 { font-size: 1.25rem; letter-spacing: .02em; }
-h2 { font-size: 1rem; margin-bottom: 10px; }
-p { margin: 0; }
-button, input { font: inherit; }
-.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.spacer { flex: 1; }
-.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: .78rem; white-space: nowrap; }
-.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
-.badge.ok { color: #dff8e9; border-color: #246b45; background: #12301f; }
-.badge.ok::before { background: var(--ok); }
-.badge.warn { color: #fff1d6; border-color: #7a5a22; background: #2d2212; }
-.badge.warn::before { background: var(--warn); }
-.badge.offline { color: #ffdada; border-color: #743333; background: #33191b; }
-.badge.offline::before { background: var(--danger); }
-.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.form-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-label.field { display: grid; gap: 4px; font-size: .82rem; color: var(--muted); }
-input[type="text"], input[type="url"], input[type="password"], input[type="file"] {
-  width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
-  background: #0d141a; color: var(--text); outline: none;
-}
-input:focus { border-color: var(--accent); }
-input:disabled, button:disabled { opacity: .5; cursor: not-allowed; }
-.btn { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer; }
-.btn:hover:not(:disabled) { border-color: var(--accent); }
-.btn.primary { background: #12476b; border-color: #1d6fa6; }
-.btn.danger { background: #3b171a; border-color: #7a3035; }
-.btn.small { padding: 6px 9px; font-size: .82rem; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.muted { color: var(--muted); }
-.small { font-size: .8rem; }
-.mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
-.error { color: #ffb3b3; min-height: 1.2em; font-size: .85rem; margin-top: 8px; }
-.help { color: var(--muted); font-size: .78rem; margin-top: 8px; }
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: .88rem; }
-.kv dt { color: var(--muted); }
-.kv dd { margin: 0; overflow-wrap: anywhere; }
-.telemetry { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
-.metric { background: #0f171e; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-.metric .label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
-.metric .value { font-size: 1.12rem; font-weight: 650; margin-top: 3px; font-variant-numeric: tabular-nums; }
-.indicators, .controls { display: flex; flex-wrap: wrap; gap: 8px; }
-.events { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.events li { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 10px; padding: 7px 9px; background: #0f171e; border: 1px solid var(--border); border-radius: 8px; font-size: .86rem; }
-.events .evt-time { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .78rem; }
-.events .evt-msg { overflow-wrap: anywhere; }
-.console-wrap { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; background: #070b0e; overflow: hidden; }
-.console { margin: 0; padding: 10px; height: 340px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: .78rem; line-height: 1.4; color: #d5e4ef; }
-.log-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-.log-ts { color: #6f8395; }
-.log-text { white-space: pre-wrap; }
-.progress { height: 10px; background: #0c141a; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
-.progress > div { height: 100%; width: 0%; background: linear-gradient(90deg, #2a8bd0, #4ee0b0); transition: width .15s linear; }
-.file-meta { margin-top: 8px; font-size: .85rem; overflow-wrap: anywhere; }
-.section-note { color: var(--muted); font-size: .8rem; margin-top: 6px; }
-#stateCard.stale { border-color: #7a5a22; }
-@media (max-width: 560px) {
-  body { padding: 10px; }
-  .events li { grid-template-columns: 1fr; gap: 2px; }
-  .console { height: 260px; }
-}
-</style>
+<title>Oil Heater</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1.6 3.1 5 4.9 5 9a5 5 0 0 1-10 0c0-1.8.8-3.2 1.9-4.5.3 1.4 1 2.4 2 2.9C10.4 7.7 10.8 5 12 3Z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><circle cx="12" cy="14" r="1.2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v7"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.1 6.6a7.5 7.5 0 1 0 9.8 0"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-2.9 7.7-7 9-4.1-1.3-7-4.6-7-9V6l7-3Z"/><path d="M12 9v4M12 16h.01"/></symbol>
+  <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3c3.2 4 6 6.6 6 10a6 6 0 0 1-12 0c0-3.4 2.8-6 6-10Z"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M9 7l-1.5-2M15 7l1.5-2M4 11h4M16 11h4M4 16h4M16 16h4M9 20l-1 2M15 20l1 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.7 4M20 19v-4h-4"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8Z"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 17V5M7 10l5-5 5 5M4 20h16"/></symbol>
+</svg>
 <div class="wrap">
   <header class="topbar">
-    <h1>Oil Heater</h1>
-    <span id="connBadge" class="badge offline">Disconnected</span>
-    <span id="deviceBadge" class="badge warn">Device offline</span>
+    <a class="brand" href="#/control" aria-label="Oil Heater home">
+      <span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-flame"></use></svg></span>
+      <h1>Oil Heater</h1>
+    </a>
+    <nav class="tabs" aria-label="Dashboard pages">
+      <a class="tab" data-tab="control" href="#/control"><svg class="icon" aria-hidden="true"><use href="#i-gauge"></use></svg>Control</a>
+      <a class="tab" data-tab="settings" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>Settings</a>
+      <a class="tab" data-tab="admin" href="#/admin"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>Admin</a>
+    </nav>
     <span class="spacer"></span>
-    <span id="heartbeatAge" class="muted small">No heartbeat</span>
+    <div class="status-cluster">
+      <span id="connBadge" class="badge offline">Disconnected</span>
+      <span id="deviceBadge" class="badge warn">Device offline</span>
+      <span id="heartbeatAge" class="heartbeat">No heartbeat</span>
+    </div>
   </header>
 
-  <section class="card" id="connectCard">
-    <h2>Connection</h2>
-    <form id="connectForm" autocomplete="off">
-      <div class="form-grid">
-        <label class="field">Broker URL (WSS)
-          <input id="brokerInput" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://&lt;emqx-host&gt;:8084/mqtt" required>
-        </label>
-        <label class="field">Base topic
-          <input id="topicInput" type="text" spellcheck="false" autocomplete="off" value="oilheater/heater1" required>
-        </label>
-        <label class="field">Web username
-          <input id="userInput" type="text" spellcheck="false" autocomplete="off" placeholder="oilheater-web" required>
-        </label>
-        <label class="field">Web password
-          <input id="passInput" type="password" autocomplete="off" required>
-        </label>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button id="connectBtn" class="btn primary" type="submit">Connect</button>
-        <button id="disconnectBtn" class="btn" type="button" disabled>Disconnect</button>
-        <span class="muted small">Broker URL must use wss:// (TLS). Credentials are held in memory only.</span>
-      </div>
-      <div id="connError" class="error" role="alert"></div>
-      <p class="help">Only broker URL, base topic, and username are saved in this browser. The password is never saved and is cleared on disconnect or when leaving the page.</p>
-    </form>
-  </section>
+  <main>
+    <section id="view-control" class="view" data-view="control">
+      <section class="card hero-card" id="deviceCard">
+        <div class="hero-main">
+          <span class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"></use></svg></span>
+          <div>
+            <div class="eyebrow">Device</div>
+            <h2 class="hero-title" id="deviceName">—</h2>
+            <div class="hero-meta">
+              <span class="chip"><span class="chip-label">IP</span><span id="deviceIp">—</span></span>
+              <span class="chip"><span class="chip-label">Firmware</span><span id="fwText">—</span></span>
+              <span class="chip"><span class="chip-label">Uptime</span><span id="uptimeText">—</span></span>
+              <span class="chip"><span class="chip-label">RSSI</span><span id="rssiText">—</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-state">
+          <span class="eyebrow">State</span>
+          <span id="stateFreshness" class="state-value is-stale">No state</span>
+          <span id="lastStateAge" class="small muted">—</span>
+        </div>
+      </section>
 
-  <div class="grid">
-    <section class="card" id="deviceCard">
-      <h2>Device</h2>
-      <dl class="kv">
-        <dt>Host</dt><dd id="deviceName">—</dd>
-        <dt>IP</dt><dd id="deviceIp">—</dd>
-        <dt>Firmware</dt><dd id="fwText">—</dd>
-        <dt>Uptime</dt><dd id="uptimeText">—</dd>
-        <dt>RSSI</dt><dd id="rssiText">—</dd>
-        <dt>State</dt><dd id="stateFreshness">No state</dd>
-        <dt>Last state</dt><dd id="lastStateAge">—</dd>
-      </dl>
+      <section class="card" id="stateCard">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="head-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+            <h2>Telemetry</h2>
+          </div>
+        </div>
+        <div class="telemetry">
+          <div class="metric metric-sun">
+            <div class="metric-top">
+              <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg></span>
+              <span class="label">Sun</span>
+            </div>
+            <div class="value" id="tSun">—</div>
+          </div>
+          <div class="metric metric-com">
+            <div class="metric-top">
+              <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-signal"></use></svg></span>
+              <span class="label">Com</span>
+            </div>
+            <div class="value" id="tCom">—</div>
+          </div>
+          <div class="metric metric-in">
+            <div class="metric-top">
+              <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-thermometer"></use></svg></span>
+              <span class="label">In</span>
+            </div>
+            <div class="value" id="tIn">—</div>
+          </div>
+          <div class="metric metric-threshold">
+            <div class="metric-top">
+              <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg></span>
+              <span class="label">Threshold</span>
+            </div>
+            <div class="value" id="tThreshold">—</div>
+          </div>
+          <div class="metric metric-total">
+            <div class="metric-top">
+              <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-flame"></use></svg></span>
+              <span class="label">Total burned</span>
+            </div>
+            <div class="value" id="totalBurned">—</div>
+          </div>
+        </div>
+        <div class="indicator-groups mt-12">
+          <div class="indicator-group">
+            <div class="group-label">Status</div>
+            <div class="indicators">
+              <span id="indGlobal" class="badge">Global: —</span>
+              <span id="indStage1" class="badge">Stage 1: —</span>
+              <span id="indStage2" class="badge">Stage 2: —</span>
+              <span id="indStage3" class="badge">Stage 3: —</span>
+              <span id="indBedroom" class="badge">Bedroom: —</span>
+              <span id="indDebug" class="badge">Debug: —</span>
+            </div>
+          </div>
+          <div class="indicator-group">
+            <div class="group-label">Outputs</div>
+            <div class="indicators">
+              <span id="indPump" class="badge">Pump: —</span>
+              <span id="indHeater" class="badge">Heater: —</span>
+              <span id="indValve" class="badge">Valve: —</span>
+              <span id="indBurner" class="badge">Burner: —</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="control-columns">
+        <section class="card" id="controlsCard">
+          <div class="card-head">
+            <div class="card-heading">
+              <span class="head-icon amber"><svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg></span>
+              <h2>Controls</h2>
+            </div>
+          </div>
+          <div class="control-groups">
+            <div class="control-group">
+              <div class="group-label">Power</div>
+              <div class="controls">
+                <button class="btn cmd-btn" data-cmd="ON" type="button"><svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>System ON</button>
+                <button class="btn cmd-btn" data-cmd="OFF" type="button"><svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg>System OFF</button>
+                <button class="btn danger cmd-btn" data-cmd="FSHUT" data-confirm="Force shutdown the heater?" type="button"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>Force Shutdown</button>
+                <button class="btn danger cmd-btn" data-cmd="reboot" data-confirm="Reboot the device?" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Reboot</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <div class="group-label">Pump and valve</div>
+              <div class="controls">
+                <button class="btn cmd-btn" data-cmd="SOL ON" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump / Solenoid ON</button>
+                <button class="btn cmd-btn" data-cmd="SOL OFF" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump / Solenoid OFF</button>
+                <button class="btn cmd-btn" data-cmd="UP" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up"></use></svg>Valve UP</button>
+                <button class="btn cmd-btn" data-cmd="DOWN" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg>Valve DOWN</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <div class="group-label">Modes and display</div>
+              <div class="controls">
+                <button class="btn cmd-btn" data-cmd="SHOW TEMP" type="button"><svg class="icon" aria-hidden="true"><use href="#i-thermometer"></use></svg>Show Temp</button>
+                <button class="btn cmd-btn" data-cmd="3" type="button"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>Bedroom / Stage 3</button>
+                <button class="btn cmd-btn" data-cmd="Display On" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Display On</button>
+                <button class="btn cmd-btn" data-cmd="Display Off" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Display Off</button>
+                <button class="btn cmd-btn" data-cmd="Debug On" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg>Debug On</button>
+                <button class="btn cmd-btn" data-cmd="Debug Off" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg>Debug Off</button>
+              </div>
+            </div>
+          </div>
+          <div id="controlsNote" class="inline-note">Connect in Settings to enable controls.</div>
+          <div id="lastCommand" class="last-command">Last: —</div>
+        </section>
+
+        <section class="card" id="eventsCard">
+          <div class="card-head">
+            <div class="card-heading">
+              <span class="head-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+              <h2>Events</h2>
+            </div>
+            <span class="muted small">Last 5</span>
+          </div>
+          <ul id="eventsList" class="events"><li><span class="evt-msg muted">No events yet.</span></li></ul>
+        </section>
+      </div>
     </section>
 
-    <section class="card" id="stateCard">
-      <h2>Telemetry</h2>
-      <div class="telemetry">
-        <div class="metric"><div class="label">Sun</div><div class="value" id="tSun">—</div></div>
-        <div class="metric"><div class="label">Com</div><div class="value" id="tCom">—</div></div>
-        <div class="metric"><div class="label">In</div><div class="value" id="tIn">—</div></div>
-        <div class="metric"><div class="label">Threshold</div><div class="value" id="tThreshold">—</div></div>
-        <div class="metric"><div class="label">Total burned</div><div class="value" id="totalBurned">—</div></div>
-      </div>
-      <div class="indicators" style="margin-top:12px">
-        <span id="indGlobal" class="badge">Global: —</span>
-        <span id="indStage1" class="badge">Stage 1: —</span>
-        <span id="indStage2" class="badge">Stage 2: —</span>
-        <span id="indStage3" class="badge">Stage 3: —</span>
-        <span id="indBedroom" class="badge">Bedroom: —</span>
-        <span id="indDebug" class="badge">Debug: —</span>
-        <span id="indPump" class="badge">Pump: —</span>
-        <span id="indHeater" class="badge">Heater: —</span>
-        <span id="indValve" class="badge">Valve: —</span>
-        <span id="indBurner" class="badge">Burner: —</span>
-      </div>
+    <section id="view-settings" class="view settings-view" data-view="settings" hidden>
+      <section class="card settings-card" id="connectCard">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="head-icon"><svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg></span>
+            <h2>Connection</h2>
+          </div>
+        </div>
+        <form id="connectForm" autocomplete="off">
+          <div class="form-grid">
+            <label class="field">Broker URL (WSS)
+              <input id="brokerInput" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wss://&lt;emqx-host&gt;:8084/mqtt" required>
+            </label>
+            <label class="field">Base topic
+              <input id="topicInput" type="text" spellcheck="false" autocomplete="off" value="oilheater/heater1" required>
+            </label>
+            <label class="field">Web username
+              <input id="userInput" type="text" spellcheck="false" autocomplete="off" placeholder="oilheater-web" required>
+            </label>
+            <label class="field">Web password
+              <input id="passInput" type="password" autocomplete="off" required>
+            </label>
+          </div>
+          <div class="row actions-row">
+            <button id="connectBtn" class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg>Connect</button>
+            <button id="disconnectBtn" class="btn" type="button">Disconnect</button>
+            <button id="forgetBtn" class="btn small ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>Forget saved info</button>
+          </div>
+          <div id="connError" class="error" role="alert"></div>
+          <div id="settingsStatus" class="status-text" role="status">Not connected.</div>
+          <p class="help">Broker URL, topic, and username are saved in this browser. Password stays in memory for this tab only. Connect once to use all tabs; WSS (TLS) only and disconnect to edit.</p>
+        </form>
+      </section>
     </section>
 
-    <section class="card" id="eventsCard">
-      <h2>Events <span class="muted small">(last 5, oldest to newest)</span></h2>
-      <ul id="eventsList" class="events"><li><span class="evt-msg muted">No events yet.</span></li></ul>
+    <section id="view-admin" class="view" data-view="admin" hidden>
+      <section class="card device-strip" id="adminGate">
+        <span class="head-icon violet"><svg class="icon" aria-hidden="true"><use href="#i-server"></use></svg></span>
+        <h2>Admin</h2>
+        <span id="adminOnlineBadge" class="badge offline">Device offline</span>
+        <span class="chip"><span class="chip-label">Firmware</span><span id="adminFw">—</span></span>
+        <span class="chip"><span class="chip-label">Heater</span><span id="adminHeater">—</span></span>
+        <span class="spacer"></span>
+        <a class="btn small ghost" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>Connection</a>
+        <p id="adminNote" class="section-note">Connect in Settings to enable logs and OTA.</p>
+      </section>
+
+      <div class="admin-grid">
+        <section class="card" id="logCard">
+          <div class="card-head">
+            <div class="card-heading">
+              <span class="head-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+              <h2>Serial Console</h2>
+            </div>
+            <span id="logStatus" class="badge">Idle</span>
+          </div>
+          <div class="row toolbar">
+            <button id="logStartBtn" class="btn primary small" type="button" disabled>Start Log Stream</button>
+            <button id="logStopBtn" class="btn small" type="button" disabled>Stop</button>
+            <button id="logPauseBtn" class="btn small" type="button" disabled>Pause</button>
+            <button id="logClearBtn" class="btn small" type="button">Clear</button>
+            <button id="logCopyBtn" class="btn small" type="button">Copy</button>
+            <button id="logDownloadBtn" class="btn small" type="button">Download .txt</button>
+          </div>
+          <p class="section-note caption">On-demand only. Leaving Admin stops the stream.</p>
+          <div class="console-wrap">
+            <pre id="console" class="console" aria-live="off"></pre>
+          </div>
+        </section>
+
+        <section class="card ota-card" id="otaCard">
+          <div class="card-head">
+            <div class="card-heading">
+              <span class="head-icon violet"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg></span>
+              <h2>Firmware Update</h2>
+            </div>
+          </div>
+          <label class="file-drop">
+            <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+            <span class="file-drop-title">Choose .bin firmware</span>
+            <span class="small muted">Max 1 MiB</span>
+            <input id="otaFile" class="file-input" type="file" accept=".bin,application/octet-stream">
+          </label>
+          <div id="otaFileName" class="file-meta">No file selected.</div>
+          <div class="progress"><div id="otaProgressBar"></div></div>
+          <div id="otaProgressText" class="small muted">0%</div>
+          <div id="otaStatusText" class="section-note">Idle.</div>
+          <div id="otaDeviceStatus" class="small muted mono mt-6"></div>
+          <div class="row mt-10">
+            <button id="otaFlashBtn" class="btn danger" type="button" disabled>Flash Firmware</button>
+            <button id="otaCancelBtn" class="btn" type="button" disabled>Cancel</button>
+          </div>
+          <div id="otaNote" class="section-note">Select a firmware .bin file. Heater must be OFF before flashing.</div>
+        </section>
+      </div>
     </section>
-  </div>
-
-  <section class="card" id="controlsCard">
-    <h2>Controls</h2>
-    <div class="controls">
-      <button class="btn cmd-btn" data-cmd="ON" type="button">System ON</button>
-      <button class="btn cmd-btn" data-cmd="OFF" type="button">System OFF</button>
-      <button class="btn danger cmd-btn" data-cmd="FSHUT" data-confirm="Force shutdown the heater?" type="button">Force Shutdown</button>
-      <button class="btn cmd-btn" data-cmd="SOL ON" type="button">Pump / Solenoid ON</button>
-      <button class="btn cmd-btn" data-cmd="SOL OFF" type="button">Pump / Solenoid OFF</button>
-      <button class="btn cmd-btn" data-cmd="UP" type="button">Valve UP</button>
-      <button class="btn cmd-btn" data-cmd="DOWN" type="button">Valve DOWN</button>
-      <button class="btn cmd-btn" data-cmd="SHOW TEMP" type="button">Show Temp</button>
-      <button class="btn cmd-btn" data-cmd="3" type="button">Bedroom / Stage 3</button>
-      <button class="btn cmd-btn" data-cmd="Display On" type="button">Display On</button>
-      <button class="btn cmd-btn" data-cmd="Display Off" type="button">Display Off</button>
-      <button class="btn cmd-btn" data-cmd="Debug On" type="button">Debug On</button>
-      <button class="btn cmd-btn" data-cmd="Debug Off" type="button">Debug Off</button>
-      <button class="btn danger cmd-btn" data-cmd="reboot" data-confirm="Reboot the device?" type="button">Reboot</button>
-    </div>
-    <div id="controlsNote" class="section-note">Connect and wait for the device to be online.</div>
-    <div id="lastCommand" class="muted small" style="margin-top:8px">Last command: —</div>
-  </section>
-
-  <section class="card" id="logCard">
-    <div class="row">
-      <h2>Live Serial Console</h2>
-      <span id="logStatus" class="badge">idle</span>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="logStartBtn" class="btn primary small" type="button" disabled>Start Log Stream</button>
-      <button id="logStopBtn" class="btn small" type="button" disabled>Stop</button>
-      <button id="logPauseBtn" class="btn small" type="button" disabled>Pause</button>
-      <button id="logClearBtn" class="btn small" type="button">Clear</button>
-      <button id="logCopyBtn" class="btn small" type="button">Copy</button>
-      <button id="logDownloadBtn" class="btn small" type="button">Download .txt</button>
-    </div>
-    <p class="section-note">Streaming is on-demand only. Timestamps shown are browser-local receive times; exported text is the raw serial output. Recent device backlog (up to 2 KB) is included when a stream starts.</p>
-    <div class="console-wrap">
-      <pre id="console" class="console" aria-live="off"></pre>
-    </div>
-  </section>
-
-  <section class="card" id="otaCard">
-    <h2>Firmware Update</h2>
-    <div class="row">
-      <input id="otaFile" type="file" accept=".bin,application/octet-stream">
-      <button id="otaFlashBtn" class="btn danger" type="button" disabled>Flash Firmware</button>
-      <button id="otaCancelBtn" class="btn" type="button" disabled>Cancel</button>
-    </div>
-    <div id="otaFileName" class="file-meta muted">No file selected.</div>
-    <div class="progress"><div id="otaProgressBar"></div></div>
-    <div id="otaProgressText" class="small muted">0%</div>
-    <div id="otaStatusText" class="section-note">Idle. Select a firmware .bin file, then click Flash Firmware.</div>
-    <div id="otaDeviceStatus" class="small muted mono" style="margin-top:6px"></div>
-    <div id="otaNote" class="section-note">Heater must be OFF before flashing. Never flash on unstable power; keep this tab open during upload.</div>
-  </section>
+  </main>
 </div>
 
-<!-- Vendored MQTT.js v5.18.1 (MIT), exact release: web/vendor/mqtt.min.js (no CDN, no floating version) -->
 <script src="vendor/mqtt.min.js"></script>
-<script>
-(function () {
-  'use strict';
-  var DEFAULT_BASE_TOPIC = 'oilheater/heater1';
-  var HEARTBEAT_TIMEOUT_MS = 15000;
-  var LOG_KEEPALIVE_MS = 15000;
-  var LOG_MAX_LINES = 2000;
-  var LOG_MAX_BYTES = 102400;
-  var OTA_CHUNK_SIZE = 900;
-  var OTA_MAX_FIRMWARE = 1048576;
-  var OTA_WINDOW_CHUNKS = 4;
-  var OTA_MIN_SEND_INTERVAL_MS = 125;
-  var OTA_START_TIMEOUT_MS = 10000;
-  var OTA_ACK_TIMEOUT_MS = 2000;
-  var OTA_MAX_RETRIES = 5;
-  var OTA_DONE_TIMEOUT_MS = 10000;
-  var OTA_RECONNECT_GUIDANCE_MS = 90000;
-  var LS_BROKER = 'oilheater.broker';
-  var LS_TOPIC = 'oilheater.topic';
-  var LS_USER = 'oilheater.user';
-
-  function $(id) { return document.getElementById(id); }
-
-  var connBadge = $('connBadge');
-  var deviceBadge = $('deviceBadge');
-  var heartbeatAgeEl = $('heartbeatAge');
-  var connectForm = $('connectForm');
-  var brokerInput = $('brokerInput');
-  var topicInput = $('topicInput');
-  var userInput = $('userInput');
-  var passInput = $('passInput');
-  var connectBtn = $('connectBtn');
-  var disconnectBtn = $('disconnectBtn');
-  var connError = $('connError');
-  var deviceNameEl = $('deviceName');
-  var deviceIpEl = $('deviceIp');
-  var fwTextEl = $('fwText');
-  var uptimeTextEl = $('uptimeText');
-  var rssiTextEl = $('rssiText');
-  var stateFreshnessEl = $('stateFreshness');
-  var lastStateAgeEl = $('lastStateAge');
-  var stateCard = $('stateCard');
-  var tSunEl = $('tSun');
-  var tComEl = $('tCom');
-  var tInEl = $('tIn');
-  var tThresholdEl = $('tThreshold');
-  var totalBurnedEl = $('totalBurned');
-  var eventsList = $('eventsList');
-  var controlsNote = $('controlsNote');
-  var lastCommandEl = $('lastCommand');
-  var logStatus = $('logStatus');
-  var logStartBtn = $('logStartBtn');
-  var logStopBtn = $('logStopBtn');
-  var logPauseBtn = $('logPauseBtn');
-  var logClearBtn = $('logClearBtn');
-  var logCopyBtn = $('logCopyBtn');
-  var logDownloadBtn = $('logDownloadBtn');
-  var consoleEl = $('console');
-  var otaFileInput = $('otaFile');
-  var otaFlashBtn = $('otaFlashBtn');
-  var otaCancelBtn = $('otaCancelBtn');
-  var otaFileName = $('otaFileName');
-  var otaProgressBar = $('otaProgressBar');
-  var otaProgressText = $('otaProgressText');
-  var otaStatusText = $('otaStatusText');
-  var otaDeviceStatus = $('otaDeviceStatus');
-  var otaNote = $('otaNote');
-  var cmdButtons = Array.prototype.slice.call(document.querySelectorAll('.cmd-btn'));
-
-  var client = null;
-  var clientConnected = false;
-  var subscribedTopics = null;
-  var deviceStatus = '';
-  var lastHeartbeatAt = null;
-  var lastStateAt = null;
-  var lastState = null;
-  var logStreamActive = false;
-  var logPaused = false;
-  var logKeepAliveTimer = null;
-  var logLineBuffer = '';
-  var logDecoder = null;
-  var logLines = [];
-  var logStoredBytes = 0;
-  var otaSelectedFile = null;
-  var otaUploading = false;
-  var otaAwaitingReconnect = false;
-  var otaDoneAt = 0;
-  var otaReconnectWarned = false;
-  var otaTicker = null;
-  var otaSession = null;
-
-  function safeLocalGet(key) {
-    try { return window.localStorage.getItem(key) || ''; } catch (e) { return ''; }
-  }
-  function safeLocalSet(key, value) {
-    try { window.localStorage.setItem(key, value); } catch (e) { /* ignore */ }
-  }
-
-  function topicsFor(base) {
-    return {
-      cmd: base + '/cmd', logcmd: base + '/logcmd', state: base + '/state',
-      events: base + '/events', status: base + '/status', heartbeat: base + '/heartbeat',
-      log: base + '/log', ota: base + '/ota', ota_status: base + '/ota_status'
-    };
-  }
-
-  function text(str, max) {
-    if (typeof str !== 'string') return '';
-    return str.length > max ? str.slice(0, max) : str;
-  }
-  function finiteNum(v, fallback) {
-    var n = Number(v);
-    return Number.isFinite(n) ? n : (fallback || 0);
-  }
-  function fixed2(v) { return finiteNum(v, 0).toFixed(2); }
-  function formatUptime(sec) {
-    var s = Math.max(0, Math.floor(finiteNum(sec, 0)));
-    var d = Math.floor(s / 86400); s %= 86400;
-    var h = Math.floor(s / 3600); s %= 3600;
-    var m = Math.floor(s / 60); s %= 60;
-    if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
-    if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
-    if (m > 0) return m + 'm ' + s + 's';
-    return s + 's';
-  }
-  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
-  function formatClock(ms) {
-    var d = new Date(ms);
-    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-  }
-  function formatStampForFile(ms) {
-    var d = new Date(ms);
-    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
-      pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
-  }
-  function ageSeconds(ms) { return Math.max(0, Math.floor((Date.now() - ms) / 1000)); }
-
-  function setBadge(el, cls, label) {
-    el.className = 'badge ' + cls;
-    el.textContent = label;
-  }
-
-  function isHeartbeatFresh() {
-    return lastHeartbeatAt !== null && (Date.now() - lastHeartbeatAt) <= HEARTBEAT_TIMEOUT_MS;
-  }
-  function isDeviceOnline() {
-    return clientConnected && deviceStatus === 'online' && isHeartbeatFresh();
-  }
-  function heaterIsActive() {
-    if (!lastState) return true;
-    return !!(lastState.global || lastState.stage_1 || lastState.stage_2 || lastState.stage_3 ||
-      finiteNum(lastState.burner, 1) !== 0);
-  }
-
-  function refreshConnectionUi() {
-    if (clientConnected) {
-      setBadge(connBadge, 'ok', 'Broker connected');
-      connectBtn.disabled = true; disconnectBtn.disabled = false;
-      brokerInput.disabled = true; topicInput.disabled = true;
-      userInput.disabled = true; passInput.disabled = true;
-    } else if (client) {
-      setBadge(connBadge, 'warn', 'Connecting...');
-      connectBtn.disabled = true; disconnectBtn.disabled = false;
-      brokerInput.disabled = true; topicInput.disabled = true;
-      userInput.disabled = true; passInput.disabled = true;
-    } else {
-      setBadge(connBadge, 'offline', 'Disconnected');
-      connectBtn.disabled = false; disconnectBtn.disabled = true;
-      brokerInput.disabled = false; topicInput.disabled = false;
-      userInput.disabled = false; passInput.disabled = false;
-    }
-  }
-
-  function refreshDeviceUi() {
-    var online = isDeviceOnline();
-    var hbFresh = isHeartbeatFresh();
-
-    if (!clientConnected) {
-      setBadge(deviceBadge, 'offline', 'Device offline');
-      heartbeatAgeEl.textContent = 'Not connected';
-    } else if (deviceStatus === 'offline') {
-      setBadge(deviceBadge, 'offline', 'Device offline');
-      heartbeatAgeEl.textContent = 'Device reported offline';
-    } else if (deviceStatus === 'online' && hbFresh) {
-      setBadge(deviceBadge, 'ok', 'Device online');
-      heartbeatAgeEl.textContent = 'Last heartbeat ' + ageSeconds(lastHeartbeatAt) + 's ago';
-    } else if (deviceStatus === 'online' && lastHeartbeatAt === null) {
-      setBadge(deviceBadge, 'warn', 'Waiting for heartbeat');
-      heartbeatAgeEl.textContent = 'No heartbeat yet';
-    } else if (deviceStatus === 'online') {
-      setBadge(deviceBadge, 'warn', 'Stale / not responding');
-      heartbeatAgeEl.textContent = 'Last heartbeat ' + ageSeconds(lastHeartbeatAt) + 's ago (timeout)';
-    } else {
-      setBadge(deviceBadge, 'warn', 'Waiting for device');
-      heartbeatAgeEl.textContent = 'No status received';
-    }
-
-    if (!lastState) {
-      stateFreshnessEl.textContent = 'No state';
-      lastStateAgeEl.textContent = '—';
-      stateCard.className = 'card stale';
-    } else {
-      stateFreshnessEl.textContent = online ? 'Live' : 'Stale / offline';
-      lastStateAgeEl.textContent = ageSeconds(lastStateAt) + 's ago';
-      stateCard.className = online ? 'card' : 'card stale';
-    }
-
-    if (logStreamActive && !online) {
-      stopLogStreamLocal(clientConnected ? 'Stream stopped (device offline)' : 'Stream stopped (disconnected)', clientConnected);
-    }
-
-    updateControlAvailability();
-    updateOtaUi();
-  }
-
-  function setIndicator(id, on, label) {
-    var el = $(id);
-    if (!el) return;
-    el.className = 'badge ' + (on ? 'ok' : 'offline');
-    el.textContent = label;
-  }
-
-  function renderState() {
-    var s = lastState;
-    if (!s) {
-      deviceNameEl.textContent = '—'; deviceIpEl.textContent = '—';
-      fwTextEl.textContent = '—'; uptimeTextEl.textContent = '—'; rssiTextEl.textContent = '—';
-      tSunEl.textContent = '—'; tComEl.textContent = '—'; tInEl.textContent = '—';
-      tThresholdEl.textContent = '—'; totalBurnedEl.textContent = '—';
-      ['indGlobal', 'indStage1', 'indStage2', 'indStage3', 'indBedroom', 'indDebug', 'indPump', 'indHeater', 'indValve', 'indBurner'].forEach(function (id) {
-        var el = $(id);
-        el.className = 'badge';
-        el.textContent = el.textContent.split(':')[0] + ': —';
-      });
-      return;
-    }
-    deviceNameEl.textContent = s.host || '—';
-    deviceIpEl.textContent = s.ip || '—';
-    fwTextEl.textContent = s.fw || '—';
-    uptimeTextEl.textContent = formatUptime(s.uptime);
-    rssiTextEl.textContent = s.rssi + ' dBm';
-    tSunEl.textContent = fixed2(s.t_sun) + ' °C';
-    tComEl.textContent = fixed2(s.t_com) + ' °C';
-    tInEl.textContent = fixed2(s.t_in) + ' °C';
-    tThresholdEl.textContent = fixed2(s.t_threshold) + ' °C';
-    totalBurnedEl.textContent = fixed2(s.total_burned);
-    setIndicator('indGlobal', s.global, 'Global: ' + (s.global ? 'ON' : 'OFF'));
-    setIndicator('indStage1', s.stage_1, 'Stage 1: ' + (s.stage_1 ? 'ON' : 'OFF'));
-    setIndicator('indStage2', s.stage_2, 'Stage 2: ' + (s.stage_2 ? 'ON' : 'OFF'));
-    setIndicator('indStage3', s.stage_3, 'Stage 3: ' + (s.stage_3 ? 'ON' : 'OFF'));
-    setIndicator('indBedroom', s.bedroom !== 0, 'Bedroom: ' + s.bedroom);
-    setIndicator('indDebug', s.debug, 'Debug: ' + (s.debug ? 'ON' : 'OFF'));
-    setIndicator('indPump', s.pump !== 0, 'Pump: ' + (s.pump ? 'ON' : 'OFF') + ' (' + s.pump + ')');
-    setIndicator('indHeater', s.heater !== 0, 'Heater: ' + (s.heater ? 'ON' : 'OFF') + ' (' + s.heater + ')');
-    setIndicator('indValve', s.valve !== 0, 'Valve: ' + (s.valve ? 'ON' : 'OFF') + ' (' + s.valve + ')');
-    setIndicator('indBurner', s.burner !== 0, 'Burner: ' + (s.burner ? 'ON' : 'OFF'));
-  }
-
-  function updateControlAvailability() {
-    var online = isDeviceOnline();
-    var otaLock = otaUploading || otaAwaitingReconnect;
-    cmdButtons.forEach(function (btn) {
-      btn.disabled = !clientConnected || !online || otaLock;
-    });
-    if (otaUploading) {
-      controlsNote.textContent = 'Controls are disabled while a firmware update is active.';
-    } else if (otaAwaitingReconnect) {
-      controlsNote.textContent = 'Controls are disabled while the device restarts after the firmware update.';
-    } else if (!clientConnected) {
-      controlsNote.textContent = 'Connect to the broker to enable controls.';
-    } else if (!online) {
-      controlsNote.textContent = 'Waiting for the device to be online with a fresh heartbeat.';
-    } else {
-      controlsNote.textContent = 'Commands are published to ' +
-        (subscribedTopics ? subscribedTopics.cmd : 'the command topic') + '.';
-    }
-    logStartBtn.disabled = !clientConnected || !online || otaLock || logStreamActive;
-    logStopBtn.disabled = !logStreamActive;
-    logPauseBtn.disabled = !logStreamActive;
-    logPauseBtn.textContent = logPaused ? 'Resume' : 'Pause';
-    logClearBtn.disabled = false;
-    logCopyBtn.disabled = logLines.length === 0;
-    logDownloadBtn.disabled = logLines.length === 0;
-  }
-
-  function normalizeState(obj) {
-    var o = {};
-    o.fw = text(obj.fw, 16) || '—';
-    o.uptime = finiteNum(obj.uptime, 0);
-    o.rssi = finiteNum(obj.rssi, 0);
-    o.ip = text(obj.ip, 64) || '—';
-    o.host = text(obj.host, 64) || '—';
-    o.t_com = finiteNum(obj.t_com, 0);
-    o.t_sun = finiteNum(obj.t_sun, 0);
-    o.t_in = finiteNum(obj.t_in, 0);
-    o.t_threshold = finiteNum(obj.t_threshold, 0);
-    o.total_burned = finiteNum(obj.total_burned, 0);
-    o.stage_1 = obj.stage_1 === true;
-    o.stage_2 = obj.stage_2 === true;
-    o.stage_3 = obj.stage_3 === true;
-    o.global = obj.global === true;
-    o.bedroom = finiteNum(obj.bedroom, 0);
-    o.debug = obj.debug === true;
-    o.pump = finiteNum(obj.pump, 0) !== 0 ? 1 : 0;
-    o.heater = finiteNum(obj.heater, 0) !== 0 ? 1 : 0;
-    o.valve = finiteNum(obj.valve, 0) !== 0 ? 1 : 0;
-    o.burner = finiteNum(obj.burner, 0) !== 0 ? 1 : 0;
-    return o;
-  }
-  function handleState(textValue) {
-    if (textValue.length > 4096) return;
-    var parsed;
-    try { parsed = JSON.parse(textValue); } catch (e) { return; }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
-    lastState = normalizeState(parsed);
-    lastStateAt = Date.now();
-    renderState();
-    if (otaAwaitingReconnect && clientConnected && deviceStatus === 'online' && isHeartbeatFresh() &&
-        lastStateAt > otaDoneAt) {
-      otaAwaitingReconnect = false;
-      otaReconnectWarned = false;
-      otaStatusText.textContent = 'Update complete — device back online (fw ' + lastState.fw + ')';
-    }
-    refreshDeviceUi();
-  }
-
-  function handleEvents(textValue) {
-    if (textValue.length > 4096) return;
-    var parsed;
-    try { parsed = JSON.parse(textValue); } catch (e) { return; }
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.events)) return;
-    var items = parsed.events.slice(0, 5);
-    while (eventsList.firstChild) eventsList.removeChild(eventsList.firstChild);
-    if (items.length === 0) {
-      var li0 = document.createElement('li');
-      var sp0 = document.createElement('span');
-      sp0.className = 'evt-msg muted';
-      sp0.textContent = 'No events yet.';
-      li0.appendChild(sp0);
-      eventsList.appendChild(li0);
-      return;
-    }
-    items.forEach(function (ev) {
-      if (!ev || typeof ev !== 'object') return;
-      var li = document.createElement('li');
-      var timeSpan = document.createElement('span');
-      timeSpan.className = 'evt-time';
-      timeSpan.textContent = text(ev.t, 32) || '—';
-      var msgSpan = document.createElement('span');
-      msgSpan.className = 'evt-msg';
-      msgSpan.textContent = text(ev.m, 120) || '';
-      li.appendChild(timeSpan);
-      li.appendChild(msgSpan);
-      eventsList.appendChild(li);
-    });
-  }
-
-  function handleStatus(textValue) {
-    var s = textValue.trim();
-    if (s === 'online') {
-      deviceStatus = 'online';
-    } else if (s === 'offline') {
-      deviceStatus = 'offline';
-      lastHeartbeatAt = null;
-    } else {
-      return;
-    }
-    refreshDeviceUi();
-  }
-
-  function handleHeartbeat(textValue) {
-    if (textValue.length > 1024) return;
-    lastHeartbeatAt = Date.now();
-    if (clientConnected && deviceStatus !== 'online') deviceStatus = 'online';
-    refreshDeviceUi();
-  }
-
-  function payloadBytes(payload) {
-    if (payload instanceof Uint8Array) return payload;
-    if (payload && payload.buffer) {
-      return new Uint8Array(payload.buffer, payload.byteOffset || 0, payload.byteLength || 0);
-    }
-    return new Uint8Array();
-  }
-
-  function handleLogChunk(payload) {
-    if (!logStreamActive) return;
-    var str = '';
-    try {
-      if (typeof payload === 'string') {
-        str = payload;
-      } else {
-        if (!logDecoder) logDecoder = new TextDecoder('utf-8');
-        str = logDecoder.decode(payloadBytes(payload), { stream: true });
-      }
-    } catch (e) {
-      return;
-    }
-    if (!str) return;
-    logLineBuffer += str;
-    if (logLineBuffer.length > 16384) {
-      var overflow = logLineBuffer.slice(0, logLineBuffer.length - 8192);
-      logLineBuffer = logLineBuffer.slice(logLineBuffer.length - 8192);
-      appendLogLine(overflow.replace(/\r+$/, ''));
-    }
-    var nl;
-    while ((nl = logLineBuffer.indexOf('\n')) !== -1) {
-      var line = logLineBuffer.slice(0, nl);
-      logLineBuffer = logLineBuffer.slice(nl + 1);
-      if (line.charAt(line.length - 1) === '\r') line = line.slice(0, -1);
-      appendLogLine(line);
-    }
-  }
-
-  function appendLogLine(lineText) {
-    lineText = text(lineText, 4096);
-    var lineEl = document.createElement('span');
-    lineEl.className = 'log-line';
-    var tsEl = document.createElement('span');
-    tsEl.className = 'log-ts';
-    tsEl.textContent = '[' + formatClock(Date.now()) + '] ';
-    var bodyEl = document.createElement('span');
-    bodyEl.className = 'log-text';
-    bodyEl.textContent = lineText;
-    lineEl.appendChild(tsEl);
-    lineEl.appendChild(bodyEl);
-    consoleEl.appendChild(lineEl);
-    logLines.push(lineText);
-    logStoredBytes += lineText.length + 1;
-    while (logLines.length > LOG_MAX_LINES || logStoredBytes > LOG_MAX_BYTES) {
-      var removed = logLines.shift();
-      logStoredBytes -= removed.length + 1;
-      if (consoleEl.firstChild) consoleEl.removeChild(consoleEl.firstChild);
-    }
-    if (!logPaused) consoleEl.scrollTop = consoleEl.scrollHeight;
-    logCopyBtn.disabled = logLines.length === 0;
-    logDownloadBtn.disabled = logLines.length === 0;
-  }
-
-  function clearLogOutput() {
-    while (consoleEl.firstChild) consoleEl.removeChild(consoleEl.firstChild);
-    logLines = [];
-    logStoredBytes = 0;
-    logLineBuffer = '';
-    logDecoder = null;
-    updateControlAvailability();
-  }
-
-  function flushLogRemainder() {
-    if (logDecoder) {
-      try {
-        var tail = logDecoder.decode();
-        if (tail) logLineBuffer += tail;
-      } catch (e) { /* ignore */ }
-      logDecoder = null;
-    }
-    if (logLineBuffer.length > 0) {
-      var line = logLineBuffer.replace(/\r+$/, '');
-      logLineBuffer = '';
-      if (line.length > 0) appendLogLine(line);
-    }
-  }
-
-  function publishText(topic, payload, onError) {
-    if (!client || !clientConnected) {
-      if (onError) onError('not connected');
-      return false;
-    }
-    try {
-      client.publish(topic, payload, { qos: 0, retain: false }, function (err) {
-        if (err && onError) onError('publish failed');
-      });
-      return true;
-    } catch (e) {
-      if (onError) onError('publish failed');
-      return false;
-    }
-  }
-
-  function publishBinary(topic, bytes, onError) {
-    if (!client || !clientConnected) {
-      if (onError) onError('not connected');
-      return false;
-    }
-    try {
-      client.publish(topic, bytes, { qos: 0, retain: false }, function (err) {
-        if (err && onError) onError('publish failed');
-      });
-      return true;
-    } catch (e) {
-      if (onError) onError('publish failed');
-      return false;
-    }
-  }
-
-  function stopLogKeepAlive() {
-    if (logKeepAliveTimer !== null) {
-      window.clearInterval(logKeepAliveTimer);
-      logKeepAliveTimer = null;
-    }
-  }
-
-  function startLogStream() {
-    if (!clientConnected || !isDeviceOnline() || otaUploading || !subscribedTopics) return;
-    if (logStreamActive) return;
-    clearLogOutput();
-    logLineBuffer = '';
-    logDecoder = new TextDecoder('utf-8');
-    logPaused = false;
-    logStreamActive = true;
-    logStatus.className = 'badge ok';
-    logStatus.textContent = 'log stream active';
-    publishText(subscribedTopics.logcmd, 'ON');
-    stopLogKeepAlive();
-    logKeepAliveTimer = window.setInterval(function () {
-      if (!logStreamActive) return;
-      if (!clientConnected || !isDeviceOnline()) {
-        stopLogStreamLocal(clientConnected ? 'Stream stopped (device offline)' : 'Stream stopped (disconnected)', clientConnected);
-        return;
-      }
-      publishText(subscribedTopics.logcmd, 'ON');
-    }, LOG_KEEPALIVE_MS);
-    updateControlAvailability();
-  }
-
-  function stopLogStreamLocal(statusMessage, publishOff) {
-    if (!logStreamActive && logKeepAliveTimer === null) return;
-    stopLogKeepAlive();
-    if (logStreamActive) {
-      flushLogRemainder();
-      if (publishOff && clientConnected && subscribedTopics) publishText(subscribedTopics.logcmd, 'OFF');
-    }
-    logStreamActive = false;
-    logStatus.className = 'badge';
-    logStatus.textContent = 'idle';
-    if (statusMessage) {
-      logStatus.className = 'badge warn';
-      logStatus.textContent = statusMessage;
-    }
-    updateControlAvailability();
-  }
-
-  function stopLogStreamingByUser() {
-    if (!logStreamActive) return;
-    flushLogRemainder();
-    if (clientConnected && subscribedTopics) publishText(subscribedTopics.logcmd, 'OFF');
-    stopLogKeepAlive();
-    logStreamActive = false;
-    logStatus.className = 'badge';
-    logStatus.textContent = 'idle';
-    updateControlAvailability();
-  }
-
-  function exportLogText() {
-    if (logLines.length === 0) return '';
-    return logLines.join('\n') + '\n';
-  }
-
-  function crc32(bytes) {
-    var crc = 0xFFFFFFFF;
-    for (var i = 0; i < bytes.length; i++) {
-      crc ^= bytes[i];
-      for (var j = 0; j < 8; j++) {
-        crc = (crc >>> 1) ^ ((crc & 1) ? 0xEDB88320 : 0);
-      }
-    }
-    return (crc ^ 0xFFFFFFFF) >>> 0;
-  }
-
-  function readFileAsArrayBuffer(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(new Error('read failed')); };
-      reader.readAsArrayBuffer(file);
-    });
-  }
-
-  function makeStartPacket(size, crc) {
-    var p = new Uint8Array(9);
-    var dv = new DataView(p.buffer);
-    dv.setUint8(0, 0x01);
-    dv.setUint32(1, size >>> 0, true);
-    dv.setUint32(5, crc >>> 0, true);
-    return p;
-  }
-
-  function makeDataPacket(fileBytes, offset, length) {
-    var p = new Uint8Array(5 + length);
-    var dv = new DataView(p.buffer);
-    dv.setUint8(0, 0x02);
-    dv.setUint32(1, offset >>> 0, true);
-    p.set(fileBytes.subarray(offset, offset + length), 5);
-    return p;
-  }
-
-  function setOtaProgress(acked, size) {
-    var pct = size > 0 ? Math.min(100, Math.max(0, (acked / size) * 100)) : 0;
-    otaProgressBar.style.width = pct.toFixed(1) + '%';
-    otaProgressText.textContent = pct.toFixed(0) + '% — acknowledged ' + acked + ' / ' + size + ' bytes';
-  }
-  function stopOtaTicker() {
-    if (otaTicker !== null) {
-      window.clearInterval(otaTicker);
-      otaTicker = null;
-    }
-  }
-
-  function failOta(message) {
-    stopOtaTicker();
-    otaUploading = false;
-    otaSession = null;
-    otaProgressBar.style.width = '0%';
-    otaStatusText.textContent = 'Update failed: ' + message;
-    otaProgressText.textContent = 'Failed';
-    updateOtaUi();
-    refreshDeviceUi();
-  }
-
-  function otaTick() {
-    if (!otaSession) return;
-    var s = otaSession;
-    var now = Date.now();
-    if (!clientConnected) {
-      failOta('connection lost');
-      return;
-    }
-    if (s.phase === 'waitingReady') {
-      if (now - s.startedAt > OTA_START_TIMEOUT_MS) failOta('timed out waiting for READY from device');
-      return;
-    }
-    if (s.phase !== 'uploading') return;
-
-    if (s.acknowledgedOffset >= s.size && s.sentOffset >= s.size) {
-      if (now - s.lastAckAt > OTA_DONE_TIMEOUT_MS) failOta('timed out waiting for completion');
-      return;
-    }
-
-    var windowBytes = OTA_WINDOW_CHUNKS * OTA_CHUNK_SIZE;
-    var canSend = s.sentOffset < s.size && (s.sentOffset - s.acknowledgedOffset) < windowBytes;
-    if (canSend) {
-      if (now - s.lastSendAt >= OTA_MIN_SEND_INTERVAL_MS) {
-        var len = Math.min(OTA_CHUNK_SIZE, s.size - s.sentOffset);
-        var packet = makeDataPacket(s.bytes, s.sentOffset, len);
-        var ok = publishBinary(subscribedTopics.ota, packet, function () {
-          if (otaSession === s) failOta('publish failed during upload');
-        });
-        if (!ok) {
-          failOta('not connected');
-          return;
-        }
-        s.sentOffset += len;
-        s.lastSendAt = now;
-        otaProgressText.textContent = otaProgressText.textContent.split(' — ')[0] +
-          ' — acknowledged ' + s.acknowledgedOffset + ' / ' + s.size + ' bytes (sent ' + s.sentOffset + ')';
-      }
-      return;
-    }
-
-    var windowFull = s.sentOffset >= s.size || (s.sentOffset - s.acknowledgedOffset) >= windowBytes;
-    if (windowFull && s.acknowledgedOffset < s.size && now - s.lastAckAt > OTA_ACK_TIMEOUT_MS) {
-      s.retries++;
-      if (s.retries > OTA_MAX_RETRIES) {
-        failOta('device stopped acknowledging chunks');
-        return;
-      }
-      s.sentOffset = s.acknowledgedOffset;
-      s.lastSendAt = 0;
-      s.lastAckAt = now;
-      otaStatusText.textContent = 'No ACK received; resending from acknowledged offset (' +
-        s.retries + '/' + OTA_MAX_RETRIES + ').';
-    }
-  }
-
-  function handleOtaStatusText(textValue) {
-    var raw = textValue.trim();
-    if (raw.length > 64) raw = raw.slice(0, 64);
-    otaDeviceStatus.textContent = raw ? 'Device: ' + raw : '';
-    var m;
-    if ((m = /^READY\s+(\d+)$/.exec(raw))) {
-      if (!otaUploading || !otaSession) return;
-      var readySize = parseInt(m[1], 10);
-      if (otaSession.phase !== 'waitingReady') return;
-      if (!Number.isFinite(readySize) || readySize !== otaSession.size) {
-        failOta('device reported unexpected firmware size');
-        return;
-      }
-      var s = otaSession;
-      s.phase = 'uploading';
-      s.acknowledgedOffset = 0;
-      s.sentOffset = 0;
-      s.retries = 0;
-      s.lastSendAt = 0;
-      s.lastAckAt = Date.now();
-      s.startedAt = Date.now();
-      otaStatusText.textContent = 'Uploading firmware... Keep this tab open.';
-      setOtaProgress(0, s.size);
-      return;
-    }
-    if ((m = /^ACK\s+(\d+)$/.exec(raw))) {
-      if (!otaUploading || !otaSession || otaSession.phase !== 'uploading') return;
-      var s2 = otaSession;
-      var ack = parseInt(m[1], 10);
-      if (!Number.isFinite(ack) || ack < 0 || ack > s2.size) return;
-      if (ack > s2.acknowledgedOffset) {
-        s2.acknowledgedOffset = ack;
-        s2.retries = 0;
-        s2.lastAckAt = Date.now();
-        if (s2.sentOffset < ack) s2.sentOffset = ack;
-        setOtaProgress(ack, s2.size);
-      } else if (ack < s2.acknowledgedOffset) {
-        s2.sentOffset = s2.acknowledgedOffset;
-        s2.retries++;
-        s2.lastAckAt = Date.now();
-        if (s2.retries > OTA_MAX_RETRIES) failOta('device acknowledgement regressed');
-      }
-      return;
-    }
-    if ((m = /^DONE\s+(\d+)$/.exec(raw))) {
-      if (!otaUploading || !otaSession) return;
-      var doneSize = parseInt(m[1], 10);
-      if (!Number.isFinite(doneSize) || doneSize !== otaSession.size) {
-        failOta('device reported unexpected completed size');
-        return;
-      }
-      stopOtaTicker();
-      otaUploading = false;
-      otaSession = null;
-      otaAwaitingReconnect = true;
-      otaDoneAt = Date.now();
-      otaReconnectWarned = false;
-      setOtaProgress(doneSize, doneSize);
-      otaProgressText.textContent = '100% — ' + doneSize + ' / ' + doneSize + ' bytes';
-      otaStatusText.textContent = 'Update complete — device restarting. Waiting for it to reconnect...';
-      updateOtaUi();
-      refreshDeviceUi();
-      return;
-    }
-    if (raw === 'ABORTED') {
-      if (otaUploading) {
-        stopOtaTicker();
-        otaUploading = false;
-        otaSession = null;
-        otaStatusText.textContent = 'Update aborted by device.';
-        otaProgressText.textContent = 'Aborted';
-        updateOtaUi();
-        refreshDeviceUi();
-      }
-      return;
-    }
-    if (raw.indexOf('ERROR') === 0) {
-      if (otaUploading) {
-        var reason = raw.slice(5).trim() || 'unknown error';
-        failOta('device error: ' + reason);
-      }
-      return;
-    }
-  }
-
-  function updateOtaUi() {
-    var hasFile = !!otaSelectedFile;
-    var sizeOk = hasFile && otaSelectedFile.size > 0 && otaSelectedFile.size <= OTA_MAX_FIRMWARE;
-    var active = otaUploading;
-    var online = isDeviceOnline();
-
-    otaFileInput.disabled = active;
-    otaFlashBtn.disabled = active || otaAwaitingReconnect || !hasFile || !sizeOk || !online || heaterIsActive() || !lastState;
-    otaCancelBtn.disabled = !active;
-
-    if (hasFile) {
-      otaFileName.textContent = 'Selected: ' + text(otaSelectedFile.name, 120) + ' (' + otaSelectedFile.size + ' bytes)' +
-        (sizeOk ? '' : ' — invalid size');
-    } else {
-      otaFileName.textContent = 'No file selected.';
-    }
-
-    if (otaAwaitingReconnect) {
-      otaNote.textContent = 'Waiting for the device to reconnect after reboot. Keep this tab open.';
-    } else if (active) {
-      otaNote.textContent = 'Firmware update active. Controls and log streaming are disabled; keep this tab open.';
-    } else if (!hasFile) {
-      otaNote.textContent = 'Select a firmware .bin file. The heater must be OFF before flashing.';
-    } else if (!sizeOk) {
-      otaNote.textContent = 'Firmware file must be non-empty and no larger than 1 MiB.';
-    } else if (!clientConnected) {
-      otaNote.textContent = 'Connect to the broker before flashing.';
-    } else if (!online) {
-      otaNote.textContent = 'Waiting for the device to be online with a fresh heartbeat.';
-    } else if (!lastState) {
-      otaNote.textContent = 'Waiting for device state before flashing.';
-    } else if (heaterIsActive()) {
-      otaNote.textContent = 'Heater is active. Turn the heater OFF before flashing.';
-    } else {
-      otaNote.textContent = 'Ready. Heater is idle. Keep this tab open during upload.';
-    }
-  }
-
-  function startOtaUpload(file) {
-    if (otaUploading || otaAwaitingReconnect) return;
-    if (!clientConnected || !isDeviceOnline() || !subscribedTopics) {
-      otaStatusText.textContent = 'Update failed: device is not online.';
-      return;
-    }
-    if (!lastState || heaterIsActive()) {
-      otaStatusText.textContent = 'Update failed: heater must be OFF and state must be known.';
-      return;
-    }
-    if (!file || file.size <= 0 || file.size > OTA_MAX_FIRMWARE) {
-      otaStatusText.textContent = 'Update failed: invalid firmware file size.';
-      return;
-    }
-    stopLogStreamingByUser();
-    otaUploading = true;
-    otaAwaitingReconnect = false;
-    otaReconnectWarned = false;
-    otaSession = null;
-    otaDeviceStatus.textContent = '';
-    otaStatusText.textContent = 'Reading firmware file...';
-    otaProgressBar.style.width = '0%';
-    otaProgressText.textContent = 'Reading file...';
-    updateOtaUi();
-    refreshDeviceUi();
-
-    readFileAsArrayBuffer(file).then(function (buffer) {
-      if (!otaUploading) return;
-      var bytes = new Uint8Array(buffer);
-      if (bytes.length <= 0 || bytes.length > OTA_MAX_FIRMWARE) {
-        failOta('invalid firmware file size');
-        return;
-      }
-      var session = {
-        size: bytes.length,
-        bytes: bytes,
-        phase: 'waitingReady',
-        acknowledgedOffset: 0,
-        sentOffset: 0,
-        retries: 0,
-        lastSendAt: 0,
-        lastAckAt: Date.now(),
-        startedAt: Date.now()
-      };
-      otaSession = session;
-      setOtaProgress(0, session.size);
-      otaStatusText.textContent = 'Starting firmware update...';
-      if (!publishBinary(subscribedTopics.ota, makeStartPacket(session.size, crc32(bytes)), function () {
-        if (otaSession === session) failOta('publish failed starting update');
-      })) {
-        failOta('not connected');
-        return;
-      }
-      stopOtaTicker();
-      otaTicker = window.setInterval(otaTick, 25);
-      updateOtaUi();
-    }).catch(function () {
-      if (otaUploading) failOta('could not read firmware file');
-    });
-  }
-
-  function cancelOtaUpload() {
-    if (!otaUploading) return;
-    if (clientConnected && subscribedTopics) publishBinary(subscribedTopics.ota, new Uint8Array([0x03]));
-    stopOtaTicker();
-    otaUploading = false;
-    otaSession = null;
-    otaProgressText.textContent = 'Aborted';
-    otaStatusText.textContent = 'Update aborted.';
-    updateOtaUi();
-    refreshDeviceUi();
-  }
-
-  function onOtaFileSelected() {
-    var f = otaFileInput.files && otaFileInput.files[0] ? otaFileInput.files[0] : null;
-    otaSelectedFile = f;
-    updateOtaUi();
-  }
-  var utf8Decoder = new TextDecoder('utf-8');
-
-  function describeConnError(err) {
-    var s = '';
-    try {
-      s = String((err && (err.code || err.message)) || '').toLowerCase();
-    } catch (e) { s = ''; }
-    if (s.indexOf('not authori') !== -1 || s.indexOf('bad user') !== -1 || s.indexOf('bad username') !== -1) {
-      return 'Authentication failed. Check the web username and password.';
-    }
-    if (s.indexOf('timeout') !== -1) return 'Connection timed out.';
-    if (s.indexOf('refused') !== -1) return 'Connection refused.';
-    if (s.indexOf('websocket') !== -1 || s.indexOf('network') !== -1) return 'Network or WebSocket error.';
-    return 'Connection failed. Check broker URL, network, and credentials.';
-  }
-
-  function setConnError(message) { connError.textContent = message || ''; }
-
-  function randomClientId() {
-    var rand = '';
-    try {
-      var arr = new Uint32Array(2);
-      window.crypto.getRandomValues(arr);
-      rand = arr[0].toString(16) + arr[1].toString(16);
-    } catch (e) {
-      rand = Math.floor(Math.random() * 0xFFFFFFFF).toString(16) +
-        Math.floor(Math.random() * 0xFFFFFFFF).toString(16);
-    }
-    return 'oilheater-web-' + rand;
-  }
-
-  function decodeTextPayload(payload) {
-    if (typeof payload === 'string') return payload;
-    try { return utf8Decoder.decode(payloadBytes(payload)); } catch (e) { return ''; }
-  }
-
-  function cleanupDisconnectedState() {
-    stopLogKeepAlive();
-    if (logStreamActive) {
-      flushLogRemainder();
-      logStreamActive = false;
-      logStatus.className = 'badge warn';
-      logStatus.textContent = 'Stream stopped (disconnected)';
-    }
-    if (otaUploading) {
-      stopOtaTicker();
-      otaUploading = false;
-      otaSession = null;
-      otaProgressText.textContent = 'Failed';
-      otaStatusText.textContent = 'Update failed: connection lost.';
-    }
-    clientConnected = false;
-    deviceStatus = '';
-    lastHeartbeatAt = null;
-  }
-
-  function disconnectClient() {
-    var c = client;
-    if (!c) {
-      cleanupDisconnectedState();
-      subscribedTopics = null;
-      refreshConnectionUi();
-      refreshDeviceUi();
-      return;
-    }
-    if (logStreamActive) stopLogStreamingByUser();
-    var wasUploading = otaUploading;
-    if (otaUploading && clientConnected && subscribedTopics) {
-      publishBinary(subscribedTopics.ota, new Uint8Array([0x03]));
-    }
-    if (otaAwaitingReconnect) otaAwaitingReconnect = false;
-    client = null;
-    cleanupDisconnectedState();
-    subscribedTopics = null;
-    if (wasUploading) {
-      otaProgressText.textContent = 'Aborted';
-      otaStatusText.textContent = 'Update aborted (disconnected).';
-    } else if (otaStatusText.textContent.indexOf('Update complete') === 0) {
-      otaStatusText.textContent = 'Disconnected.';
-    }
-    try {
-      if (c.options) c.options.password = '';
-    } catch (e) { /* ignore */ }
-    try { c.end(true); } catch (e) { /* ignore */ }
-    passInput.value = '';
-    connError.textContent = '';
-    refreshConnectionUi();
-    refreshDeviceUi();
-  }
-
-  function handleClientMessage(topic, payload) {
-    if (!subscribedTopics) return;
-    if (topic === subscribedTopics.log) {
-      handleLogChunk(payload);
-      return;
-    }
-    var textValue = decodeTextPayload(payload);
-    if (topic === subscribedTopics.state) {
-      handleState(textValue);
-    } else if (topic === subscribedTopics.events) {
-      handleEvents(textValue);
-    } else if (topic === subscribedTopics.status) {
-      handleStatus(textValue);
-    } else if (topic === subscribedTopics.heartbeat) {
-      handleHeartbeat(textValue);
-    } else if (topic === subscribedTopics.ota_status) {
-      handleOtaStatusText(textValue);
-    }
-  }
-
-  function handlePageHide() {
-    if (logStreamActive) {
-      flushLogRemainder();
-      if (clientConnected && subscribedTopics) publishText(subscribedTopics.logcmd, 'OFF');
-      stopLogKeepAlive();
-      logStreamActive = false;
-    }
-    if (otaUploading && clientConnected && subscribedTopics) {
-      publishBinary(subscribedTopics.ota, new Uint8Array([0x03]));
-    }
-    passInput.value = '';
-    if (client) {
-      try { if (client.options) client.options.password = ''; } catch (e) { /* ignore */ }
-    }
-  }
-
-  connectForm.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    if (client) return;
-    setConnError('');
-    if (typeof mqtt === 'undefined') {
-      setConnError('MQTT.js failed to load.');
-      return;
-    }
-    var broker = brokerInput.value.trim();
-    var base = (topicInput.value.trim() || DEFAULT_BASE_TOPIC).replace(/\/+$/, '');
-    var user = userInput.value.trim();
-    var pwd = passInput.value;
-    if (!broker || !base || !user || !pwd) {
-      setConnError('Enter broker URL, base topic, username, and password.');
-      return;
-    }
-    var urlObj;
-    try {
-      urlObj = new URL(broker);
-    } catch (e) {
-      setConnError('Enter a valid wss:// broker URL.');
-      return;
-    }
-    if (urlObj.protocol !== 'wss:') {
-      setConnError('Broker URL must start with wss:// (plain ws:// is not allowed).');
-      return;
-    }
-    if (urlObj.username || urlObj.password) {
-      setConnError('Do not put credentials in the broker URL.');
-      return;
-    }
-    if (base.length > 128 || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(base)) {
-      setConnError('Invalid base topic.');
-      return;
-    }
-    brokerInput.value = broker;
-    topicInput.value = base;
-    safeLocalSet(LS_BROKER, broker);
-    safeLocalSet(LS_TOPIC, base);
-    safeLocalSet(LS_USER, user);
-    passInput.value = '';
-    subscribedTopics = topicsFor(base);
-
-    var options = {
-      clientId: randomClientId(),
-      username: user,
-      password: pwd,
-      clean: true,
-      keepalive: 30,
-      reconnectPeriod: 5000,
-      connectTimeout: 10000,
-      resubscribe: false
-    };
-    pwd = '';
-    var c = mqtt.connect(broker, options);
-    client = c;
-    refreshConnectionUi();
-    refreshDeviceUi();
-
-    c.on('connect', function () {
-      if (c !== client) return;
-      clientConnected = true;
-      setConnError('');
-      lastHeartbeatAt = null;
-      deviceStatus = '';
-      if (logStreamActive) {
-        stopLogStreamLocal('Stream stopped (reconnected)', false);
-      }
-      c.subscribe([
-        subscribedTopics.state, subscribedTopics.status, subscribedTopics.events,
-        subscribedTopics.heartbeat, subscribedTopics.log, subscribedTopics.ota_status
-      ], { qos: 0 }, function (err) {
-        if (c !== client) return;
-        if (err) setConnError('Subscription failed.');
-      });
-      refreshConnectionUi();
-      refreshDeviceUi();
-    });
-
-    c.on('message', function (topic, payload) {
-      if (c !== client) return;
-      handleClientMessage(topic, payload);
-    });
-
-    c.on('error', function (err) {
-      if (c !== client) return;
-      setConnError(describeConnError(err));
-      refreshConnectionUi();
-    });
-
-    c.on('close', function () {
-      if (c !== client) return;
-      var wasOtaAwaiting = otaAwaitingReconnect;
-      cleanupDisconnectedState();
-      if (!wasOtaAwaiting && !connError.textContent) setConnError('Connection lost. Reconnecting...');
-      refreshConnectionUi();
-      refreshDeviceUi();
-    });
-
-    c.on('reconnect', function () {
-      if (c !== client) return;
-      setBadge(connBadge, 'warn', 'Reconnecting...');
-    });
-  });
-
-  disconnectBtn.addEventListener('click', function () {
-    disconnectClient();
-  });
-
-  cmdButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (btn.disabled) return;
-      var cmd = btn.getAttribute('data-cmd') || '';
-      var confirmMsg = btn.getAttribute('data-confirm');
-      if (confirmMsg && !window.confirm(confirmMsg)) return;
-      if (!clientConnected || !isDeviceOnline() || otaUploading || !subscribedTopics) return;
-      if (publishText(subscribedTopics.cmd, cmd)) {
-        lastCommandEl.textContent = 'Last command: ' + text(cmd, 64) + ' at ' + formatClock(Date.now());
-      }
-    });
-  });
-
-  logStartBtn.addEventListener('click', function () { startLogStream(); });
-  logStopBtn.addEventListener('click', function () { stopLogStreamingByUser(); });
-  logPauseBtn.addEventListener('click', function () {
-    if (!logStreamActive) return;
-    logPaused = !logPaused;
-    if (!logPaused) consoleEl.scrollTop = consoleEl.scrollHeight;
-    updateControlAvailability();
-  });
-  logClearBtn.addEventListener('click', function () {
-    clearLogOutput();
-    updateControlAvailability();
-  });
-  logCopyBtn.addEventListener('click', function () {
-    var raw = exportLogText();
-    if (!raw) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(raw).catch(function () { /* ignore */ });
-    }
-  });
-  logDownloadBtn.addEventListener('click', function () {
-    var raw = exportLogText();
-    if (!raw) return;
-    var blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'oil-heater-log-' + formatStampForFile(Date.now()) + '.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  });
-
-  otaFileInput.addEventListener('change', onOtaFileSelected);
-  otaFlashBtn.addEventListener('click', function () {
-    if (otaFlashBtn.disabled || !otaSelectedFile) return;
-    var name = text(otaSelectedFile.name, 120);
-    var msg = 'Heater must be OFF. Flash ' + name + ' (' + otaSelectedFile.size +
-      ' bytes)? Device will reboot; keep this tab open.';
-    if (!window.confirm(msg)) return;
-    startOtaUpload(otaSelectedFile);
-  });
-  otaCancelBtn.addEventListener('click', cancelOtaUpload);
-
-  window.addEventListener('pagehide', handlePageHide);
-  window.addEventListener('beforeunload', handlePageHide);
-
-  window.setInterval(function () {
-    refreshDeviceUi();
-    if (otaAwaitingReconnect && Date.now() - otaDoneAt > OTA_RECONNECT_GUIDANCE_MS && !otaReconnectWarned) {
-      otaReconnectWarned = true;
-      otaStatusText.textContent = 'Device has not reconnected. Wait a little longer or power-cycle; ' +
-        'if it does not boot, local USB recovery is required.';
-    }
-    if (otaAwaitingReconnect && clientConnected && deviceStatus === 'online' && isHeartbeatFresh() &&
-        lastStateAt !== null && lastStateAt > otaDoneAt) {
-      otaAwaitingReconnect = false;
-      otaReconnectWarned = false;
-      otaStatusText.textContent = 'Update complete — device back online (fw ' + (lastState.fw || '—') + ')';
-      refreshDeviceUi();
-    }
-  }, 1000);
-
-  brokerInput.value = safeLocalGet(LS_BROKER);
-  topicInput.value = safeLocalGet(LS_TOPIC) || DEFAULT_BASE_TOPIC;
-  userInput.value = safeLocalGet(LS_USER);
-  passInput.value = '';
-  refreshConnectionUi();
-  refreshDeviceUi();
-  renderState();
-  updateOtaUi();
-  if (typeof mqtt === 'undefined') {
-    setConnError('MQTT.js failed to load.');
-  }
-})();
-</script>
+<script src="js/core.js"></script>
+<script src="js/control.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
