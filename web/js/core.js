@@ -44,7 +44,8 @@
     return {
       cmd: base + '/cmd', logcmd: base + '/logcmd', state: base + '/state',
       events: base + '/events', status: base + '/status', heartbeat: base + '/heartbeat',
-      log: base + '/log', ota: base + '/ota', ota_status: base + '/ota_status'
+      log: base + '/log', ota: base + '/ota', ota_status: base + '/ota_status',
+      sim: base + '/sim'
     };
   }
 
@@ -164,6 +165,8 @@
     o.heater = finiteNum(obj.heater, 0) !== 0 ? 1 : 0;
     o.valve = finiteNum(obj.valve, 0) !== 0 ? 1 : 0;
     o.burner = finiteNum(obj.burner, 0) !== 0 ? 1 : 0;
+    o.sim = obj.sim === true;
+    o.sim_button = finiteNum(obj.sim_button, 0) !== 0;
     return o;
   }
 

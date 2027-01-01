@@ -37,10 +37,21 @@
       fwTextEl.textContent = '—'; uptimeTextEl.textContent = '—'; rssiTextEl.textContent = '—';
       tSunEl.textContent = '—'; tComEl.textContent = '—'; tInEl.textContent = '—';
       tThresholdEl.textContent = '—'; totalBurnedEl.textContent = '—';
-      ['indGlobal', 'indStage1', 'indStage2', 'indStage3', 'indBedroom', 'indDebug', 'indPump', 'indHeater', 'indValve', 'indBurner'].forEach(function (id) {
+      var noStateLabels = {
+        indGlobal: 'System Status: —',
+        indStage1: 'Warming Pipes',
+        indSolarHeater: 'Solar Energy and Heater',
+        indStage2: 'No More Solar Energy',
+        indStage3: 'Cooling Down',
+        indPump: 'Pump',
+        indHeater: 'Heater',
+        indValve: 'Valve',
+        indBurner: 'Burning Oil'
+      };
+      Object.keys(noStateLabels).forEach(function (id) {
         var el = $(id);
         el.className = 'badge';
-        el.textContent = el.textContent.split(':')[0] + ': —';
+        el.textContent = noStateLabels[id];
       });
       return;
     }
@@ -54,16 +65,20 @@
     tInEl.textContent = OH.fixed2(s.t_in) + ' °C';
     tThresholdEl.textContent = OH.fixed2(s.t_threshold) + ' °C';
     totalBurnedEl.textContent = OH.fixed2(s.total_burned);
-    setIndicator('indGlobal', s.global, 'Global: ' + (s.global ? 'ON' : 'OFF'));
-    setIndicator('indStage1', s.stage_1, 'Stage 1: ' + (s.stage_1 ? 'ON' : 'OFF'));
-    setIndicator('indStage2', s.stage_2, 'Stage 2: ' + (s.stage_2 ? 'ON' : 'OFF'));
-    setIndicator('indStage3', s.stage_3, 'Stage 3: ' + (s.stage_3 ? 'ON' : 'OFF'));
-    setIndicator('indBedroom', s.bedroom !== 0, 'Bedroom: ' + s.bedroom);
-    setIndicator('indDebug', s.debug, 'Debug: ' + (s.debug ? 'ON' : 'OFF'));
-    setIndicator('indPump', s.pump !== 0, 'Pump: ' + (s.pump ? 'ON' : 'OFF'));
-    setIndicator('indHeater', s.heater !== 0, 'Heater: ' + (s.heater ? 'ON' : 'OFF'));
-    setIndicator('indValve', s.valve !== 0, 'Valve: ' + (s.valve ? 'ON' : 'OFF'));
-    setIndicator('indBurner', s.burner !== 0, 'Burner: ' + (s.burner ? 'ON' : 'OFF'));
+    var pumpOn = !!s.pump;
+    var heaterOn = !!s.heater;
+    var valveOn = !!s.valve;
+    var solarHeaterOn = pumpOn && heaterOn && !valveOn;
+    var noSolarOn = pumpOn && heaterOn && valveOn;
+    setIndicator('indGlobal', s.global, 'System Status: ' + (s.global ? 'ON' : 'OFF'));
+    setIndicator('indStage1', s.stage_1, 'Warming Pipes');
+    setIndicator('indSolarHeater', solarHeaterOn, 'Solar Energy and Heater');
+    setIndicator('indStage2', noSolarOn, 'No More Solar Energy');
+    setIndicator('indStage3', s.stage_3, 'Cooling Down');
+    setIndicator('indPump', s.pump !== 0, 'Pump');
+    setIndicator('indHeater', s.heater !== 0, 'Heater');
+    setIndicator('indValve', s.valve !== 0, 'Valve');
+    setIndicator('indBurner', s.burner !== 0, 'Burning Oil');
   }
 
   function updateControlAvailability() {

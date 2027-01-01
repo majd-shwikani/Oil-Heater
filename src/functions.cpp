@@ -1,4 +1,5 @@
 #include "main.h"
+#include "hardware.h"
 
 void selectChannel(int chnl) {
   int A = bitRead(chnl, 0);
@@ -7,27 +8,21 @@ void selectChannel(int chnl) {
   digitalWrite(muxB, B);
 }
 void temp_get() {
-  selectChannel(0);
-  delay(100);
-  t_sun = ntc0.temperature();
-  selectChannel(1);
-  delay(100);
-  t_com = ntc1.temperature();
-  selectChannel(2);
-  delay(100);
-  t_in = ntc2.temperature();
+  t_sun = hwReadTemperature(0);
+  t_com = hwReadTemperature(1);
+  t_in = hwReadTemperature(2);
   Log.print("Temperatures -> Sun: "); Log.print(t_sun);
   Log.print(" | Com: "); Log.print(t_com);
   Log.print(" | In: "); Log.println(t_in);
 }
 void stage_1_func() {
   Log.println("Stage 1: Starting Pump");
-  digitalWrite(pump_relay, HIGH);
+  hwRelayWrite(pump_relay, HIGH);
   if (0 < t_sun < 35)
     if (t_sun - t_in <= 5 || t_in > t_sun  )
       if (t_in > t_threshold) {
         Log.println("Stage 1 -> Stage 2: Enabling Heater");
-        digitalWrite(heater_relay, HIGH);
+        hwRelayWrite(heater_relay, HIGH);
         stage_2 = true;
         stage_1 = false;
       }
@@ -35,7 +30,7 @@ void stage_1_func() {
     if (t_sun - t_in <= 12 || t_in > t_sun )
       if (t_in > t_threshold) {
         Log.println("Stage 1 -> Stage 2: Enabling Heater");
-        digitalWrite(heater_relay, HIGH);
+        hwRelayWrite(heater_relay, HIGH);
         stage_2 = true;
         stage_1 = false;
       }
@@ -43,7 +38,7 @@ void stage_1_func() {
     if (t_sun - t_in <= 17 || t_in > t_sun)
       if ( t_in > t_threshold) {
         Log.println("Stage 1 -> Stage 2: Enabling Heater");
-        digitalWrite(heater_relay, HIGH);
+        hwRelayWrite(heater_relay, HIGH);
         stage_2 = true;
         stage_1 = false;
       }
@@ -52,40 +47,40 @@ void stage_2_func() {
   if (0 < t_sun < 35)
     if (t_sun - t_com <= 5 && t_sun > t_threshold) {
       Log.println("Stage 2: Conditions met (Low Temp). Switching Valve.");
-      digitalWrite(valve_relay, HIGH);
+      hwRelayWrite(valve_relay, HIGH);
       stage_2 = false;
       cloudPublishEvent("Turned To Heater Only");
     }
   if (35 < t_sun < 45)
     if (t_sun - t_com <= 8  && t_sun > t_threshold) {
       Log.println("Stage 2: Conditions met (Mid Temp). Switching Valve.");
-      digitalWrite(valve_relay, HIGH);
+      hwRelayWrite(valve_relay, HIGH);
       stage_2 = false;
       cloudPublishEvent("Turned To Heater Only");
     }
   if (45 < t_sun < 100  && t_sun > t_threshold)
     if (t_sun - t_com <= 10) {
       Log.println("Stage 2: Conditions met (High Temp). Switching Valve.");
-      digitalWrite(valve_relay, HIGH);
+      hwRelayWrite(valve_relay, HIGH);
       stage_2 = false;
       cloudPublishEvent("Turned To Heater Only");
     }
   if (t_com > t_sun ) {
     Log.println("Stage 2: Com > Sun. Switching Valve.");
-    digitalWrite(valve_relay, HIGH);
+    hwRelayWrite(valve_relay, HIGH);
     stage_2 = false;
     cloudPublishEvent("Turned To Heater Only");
   }
 }
 void stage_3_func() {
-  if (digitalRead(heater_state) == HIGH) {
+  if (!hwBurnerOn()) {
     Log.println("Stage 3: Shutting down Heater");
-    digitalWrite(heater_relay, LOW);
-    digitalWrite(valve_relay, HIGH);
+    hwRelayWrite(heater_relay, LOW);
+    hwRelayWrite(valve_relay, HIGH);
   }
   if (t_in < 48 || t_in <= t_com ) {
     Log.println("Stage 3: Cooling complete. System Ready.");
-    digitalWrite(pump_relay, LOW);
+    hwRelayWrite(pump_relay, LOW);
     display.clearDisplay();
     display.setTextSize(3);
     display.setCursor(20, 0);
@@ -93,7 +88,7 @@ void stage_3_func() {
     display.display();
     global = false;
     stage_3 = false;
-    digitalWrite(valve_relay, LOW);
+    hwRelayWrite(valve_relay, LOW);
     cloudPublishEvent("Done");
     get_total_burned();
   }
@@ -103,7 +98,7 @@ void validate_internet() {
 }
 void interface() {
   display.clearDisplay();
-  if (digitalRead(valve_relay) == HIGH)
+  if (hwRelayRead(valve_relay) == HIGH)
     display.drawBitmap(0, 0, heater, 32, 32, SSD1306_WHITE);
   else
     display.drawBitmap(0, 0, sun, 32, 32, SSD1306_WHITE);
@@ -125,7 +120,7 @@ void interface() {
 }
 void calc_oil() {
   bool stateChanged = false;
-  if (digitalRead(heater_state) == LOW && oil_check) {
+  if (hwBurnerOn() && oil_check) {
     Log.println("Oil Burner: ON");
     String msg_e;
     msg_e =  F("*");
@@ -137,7 +132,7 @@ void calc_oil() {
     cap_1 = millis();
     stateChanged = true;
   }
-  if (digitalRead(heater_state) == HIGH && !oil_check) {
+  if (!hwBurnerOn() && !oil_check) {
     Log.println("Oil Burner: OFF");
     String msg_e;
     msg_e = F("*");
@@ -201,15 +196,9 @@ String gettime()
 }
 void get_threshold () {
   Log.println("Calculating Temperature Threshold...");
-  selectChannel(0);
-  delay(100);
-  t_threshold = ntc0.temperature();
-  selectChannel(1);
-  delay(100);
-  t_threshold += ntc1.temperature();
-  selectChannel(2);
-  delay(100);
-  t_threshold += ntc2.temperature();
+  t_threshold = hwReadTemperature(0);
+  t_threshold += hwReadTemperature(1);
+  t_threshold += hwReadTemperature(2);
   t_threshold = t_threshold / 3.0 + 4.0;
   Log.print("New Threshold: "); Log.println(t_threshold);
   String msg;
@@ -220,7 +209,7 @@ void get_threshold () {
 }
 void handle_button() {
   if (otaRemoteActive()) return;
-  if (digitalRead(main_switch) == HIGH && !ignore_but && pressed) {
+  if (hwButtonOn() && !ignore_but && pressed) {
     Log.println("Button Pressed: System ON");
     global = true;
     stage_1 = true;
@@ -231,7 +220,7 @@ void handle_button() {
     cloudPublishEvent("Turned On By Button");
     cloudMarkStateDirty();
   }
-  if (digitalRead(main_switch) == LOW && !ignore_but && unpressed) {
+  if (!hwButtonOn() && !ignore_but && unpressed) {
     Log.println("Button Released: System OFF");
     stage_1 = false;
     stage_2 = false;
@@ -239,7 +228,7 @@ void handle_button() {
     cloudPublishEvent("Received System Off");
     if (t_in < t_threshold) {
       Log.println("Temp below threshold, skipping Stage 3 pump run");
-      digitalWrite(pump_relay, LOW);
+      hwRelayWrite(pump_relay, LOW);
       stage_3 = false;
     }
     unpressed = false;

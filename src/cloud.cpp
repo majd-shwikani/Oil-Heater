@@ -1,4 +1,6 @@
 #include "main.h"
+#include "hardware.h"
+#include "sim.h"
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <ctype.h>
@@ -17,6 +19,7 @@ static String topicHeartbeat;
 static String topicLog;
 static String topicOta;
 static String topicOtaStatus;
+static String topicSim;
 
 static char eventTimes[EVENT_RING_SIZE][24];
 static char eventMsgs[EVENT_RING_SIZE][80];
@@ -33,7 +36,7 @@ static bool logStreaming = false;
 static unsigned long lastLogKeepAlive = 0;
 static unsigned long lastLogFlush = 0;
 
-static char stateJson[768];
+static char stateJson[1024];
 static char eventsJson[768];
 static char heartbeatJson[128];
 static char logChunk[MQTT_LOG_CHUNK_SIZE];
@@ -69,14 +72,16 @@ static bool publishState() {
                    "{\"fw\":\"%.2f\",\"uptime\":%lu,\"rssi\":%d,\"ip\":\"%u.%u.%u.%u\",\"host\":\"%s\","
                    "\"t_com\":%.2f,\"t_sun\":%.2f,\"t_in\":%.2f,\"t_threshold\":%.2f,\"total_burned\":%.2f,"
                    "\"stage_1\":%s,\"stage_2\":%s,\"stage_3\":%s,\"global\":%s,\"bedroom\":%d,\"debug\":%s,"
-                   "\"pump\":%d,\"heater\":%d,\"valve\":%d,\"burner\":%d}",
+                   "\"pump\":%d,\"heater\":%d,\"valve\":%d,\"burner\":%d,"
+                   "\"sim\":%s,\"sim_button\":%d}",
                    (double)prog_version, (unsigned long)(millis() / 1000), WiFi.RSSI(),
                    ip[0], ip[1], ip[2], ip[3], MDNS_HOSTNAME ".local",
                    (double)t_com, (double)t_sun, (double)t_in, (double)t_threshold, (double)total_burned,
                    stage_1 ? "true" : "false", stage_2 ? "true" : "false", stage_3 ? "true" : "false",
                    global ? "true" : "false", bedroom, Debug ? "true" : "false",
-                   digitalRead(pump_relay) ? 1 : 0, digitalRead(heater_relay) ? 1 : 0,
-                   digitalRead(valve_relay) ? 1 : 0, digitalRead(heater_state) == LOW ? 1 : 0);
+                   hwRelayRead(pump_relay) ? 1 : 0, hwRelayRead(heater_relay) ? 1 : 0,
+                   hwRelayRead(valve_relay) ? 1 : 0, hwBurnerOn() ? 1 : 0,
+                   simIsActive() ? "true" : "false", simButtonOn() ? 1 : 0);
   if (n <= 0 || n >= (int)sizeof(stateJson)) return false;
   return mqttClient.publish(topicState.c_str(), (const uint8_t*)stateJson, (unsigned int)n, true);
 }
@@ -189,9 +194,9 @@ static void cloudHandleCommand(const String& cmd) {
     stage_2 = false;
     stage_3 = false;
     ignore_but = true;
-    digitalWrite(valve_relay, LOW);
-    digitalWrite(heater_relay, LOW);
-    digitalWrite(pump_relay, LOW);
+    hwRelayWrite(valve_relay, LOW);
+    hwRelayWrite(heater_relay, LOW);
+    hwRelayWrite(pump_relay, LOW);
     display.clearDisplay();
     display.setTextSize(2);
     display.setCursor(0, 0);
@@ -199,7 +204,7 @@ static void cloudHandleCommand(const String& cmd) {
     display.display();
   }
   if (cmd == "SOL ON") {
-    digitalWrite(pump_relay, HIGH);
+    hwRelayWrite(pump_relay, HIGH);
     global = true;
     stage_2 = false;
     ignore_but = true;
@@ -207,7 +212,7 @@ static void cloudHandleCommand(const String& cmd) {
     cloudPublishEvent("Pump On");
   }
   if (cmd == "SOL OFF") {
-    digitalWrite(pump_relay, LOW);
+    hwRelayWrite(pump_relay, LOW);
     global = false;
     ignore_but = true;
     display.clearDisplay();
@@ -237,10 +242,10 @@ static void cloudHandleCommand(const String& cmd) {
     Debug = false;
   }
   if (cmd == "UP") {
-    digitalWrite(valve_relay, LOW);
+    hwRelayWrite(valve_relay, LOW);
   }
   if (cmd == "DOWN") {
-    digitalWrite(valve_relay, HIGH);
+    hwRelayWrite(valve_relay, HIGH);
   }
   if (cmd == "reboot") {
     ESP.restart();
@@ -258,6 +263,10 @@ static void cloudHandleCommand(const String& cmd) {
 static void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (topicOta.equals(topic)) {
     otaRemoteHandlePacket(payload, length);
+    return;
+  }
+  if (topicSim.equals(topic)) {
+    simHandlePacket(payload, length);
     return;
   }
   if (length >= 64) return;
@@ -296,6 +305,7 @@ static bool connectMqtt() {
   mqttClient.subscribe(topicCmd.c_str(), 0);
   mqttClient.subscribe(topicLogCmd.c_str(), 0);
   mqttClient.subscribe(topicOta.c_str(), 0);
+  mqttClient.subscribe(topicSim.c_str(), 0);
   mqttClient.publish(topicStatus.c_str(), (const uint8_t*)"online", 6, true);
   publishHeartbeat();
   lastHeartbeatPublish = millis();
@@ -320,6 +330,7 @@ void cloudSetup() {
   topicLog = baseTopic + "/log";
   topicOta = baseTopic + "/ota";
   topicOtaStatus = baseTopic + "/ota_status";
+  topicSim = baseTopic + "/sim";
 
   mqttTlsClient.setBufferSizes(1024, 512);
   mqttTlsClient.setTrustAnchors(&caCertList);

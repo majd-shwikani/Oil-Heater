@@ -40,6 +40,22 @@
   var otaDeviceStatus = $('otaDeviceStatus');
   var otaNote = $('otaNote');
 
+  var simStatusBadge = $('simStatusBadge');
+  var simBanner = $('simBanner');
+  var simToggleBtn = $('simToggleBtn');
+  var simToggleLabel = $('simToggleLabel');
+  var simTSun = $('simTSun');
+  var simTCom = $('simTCom');
+  var simTIn = $('simTIn');
+  var simThreshold = $('simThreshold');
+  var simApplyTempsBtn = $('simApplyTempsBtn');
+  var simBurnerBtn = $('simBurnerBtn');
+  var simButtonBtn = $('simButtonBtn');
+  var simLastCommand = $('simLastCommand');
+
+  var simInputsEdited = false;
+  var simPendingApply = null;
+
   var logStreamActive = false;
   var logPaused = false;
   var logKeepAliveTimer = null;
@@ -138,7 +154,7 @@
     }
 
     if (!rt.clientConnected) {
-      adminNote.textContent = 'Connect in Settings to enable logs and OTA.';
+      adminNote.textContent = 'Connect in Settings to enable logs, OTA and simulation.';
     } else if (!OH.isDeviceOnline()) {
       adminNote.textContent = 'Waiting for a fresh device heartbeat.';
     } else if (rt.otaUploading) {
@@ -151,6 +167,86 @@
 
     updateLogButtons();
     updateOtaUi();
+    updateSimUi();
+  }
+
+  function simCanPublish() {
+    return !!(rt.clientConnected && OH.isDeviceOnline() &&
+      !rt.otaUploading && !rt.otaAwaitingReconnect && rt.subscribedTopics && rt.subscribedTopics.sim);
+  }
+
+  function simNote(textValue) {
+    simLastCommand.textContent = 'Last: ' + OH.text(textValue, 80) + ' at ' + OH.formatClock(Date.now());
+  }
+
+  function publishSim(payload, label) {
+    if (!simCanPublish()) return false;
+    var ok = OH.publishText(rt.subscribedTopics.sim, JSON.stringify(payload));
+    if (ok) simNote(label);
+    return ok;
+  }
+
+  function simNumInput(el, fallback) {
+    var v = parseFloat(el.value);
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  function setSimNum(el, v) {
+    if (document.activeElement === el) return;
+    var n = OH.finiteNum(v, 0);
+    el.value = (Math.round(n * 10) / 10).toString();
+  }
+
+  function simStateMatchesPending(s) {
+    if (!simPendingApply) return false;
+    return Math.abs(s.t_sun - simPendingApply.t_sun) < 0.11 &&
+      Math.abs(s.t_com - simPendingApply.t_com) < 0.11 &&
+      Math.abs(s.t_in - simPendingApply.t_in) < 0.11 &&
+      Math.abs(s.t_threshold - simPendingApply.threshold) < 0.11;
+  }
+
+  function updateSimUi() {
+    var s = rt.lastState;
+    var online = simCanPublish();
+    var active = !!(s && s.sim);
+    var burner = !!(s && s.burner);
+    var button = !!(s && s.sim_button);
+
+    OH.setBadge(simStatusBadge, active ? 'warn' : 'offline', active ? 'Simulation ON' : 'Simulation OFF');
+    if (active) {
+      simBanner.className = 'sim-banner is-on';
+      simBanner.textContent = 'Simulation is ON. Real sensors, burner input and button are ignored and all outputs are physically OFF.';
+    } else {
+      simBanner.className = 'sim-banner';
+      simBanner.textContent = 'Simulation is OFF. The device uses its real sensors, burner input and button.';
+    }
+
+    simToggleBtn.disabled = !online;
+    simToggleBtn.className = 'btn' + (active ? ' danger' : ' primary');
+    simToggleLabel.textContent = active ? 'Disable Simulation' : 'Enable Simulation';
+
+    var manualEnabled = online && active;
+    [simTSun, simTCom, simTIn, simThreshold, simApplyTempsBtn, simBurnerBtn, simButtonBtn].forEach(function (el) {
+      el.disabled = !manualEnabled;
+    });
+
+    simBurnerBtn.textContent = 'Burner: ' + (burner ? 'ON' : 'OFF');
+    simButtonBtn.textContent = 'Main switch: ' + (button ? 'HIGH (pressed)' : 'LOW (released)');
+
+    if (!active) {
+      simInputsEdited = false;
+      simPendingApply = null;
+    }
+
+    if (s && active) {
+      if (simPendingApply && simStateMatchesPending(s)) simPendingApply = null;
+      if (!simInputsEdited && !simPendingApply) {
+        setSimNum(simTSun, s.t_sun);
+        setSimNum(simTCom, s.t_com);
+        setSimNum(simTIn, s.t_in);
+        setSimNum(simThreshold, s.t_threshold);
+      }
+    }
   }
 
   function handleLogChunk(payload) {
@@ -654,12 +750,51 @@
   });
   otaCancelBtn.addEventListener('click', cancelOtaUpload);
 
+  simToggleBtn.addEventListener('click', function () {
+    var s = rt.lastState;
+    var active = !!(s && s.sim);
+    publishSim({ enable: !active }, active ? 'Disable simulation' : 'Enable simulation');
+  });
+
+  [simTSun, simTCom, simTIn, simThreshold].forEach(function (el) {
+    el.addEventListener('input', function () {
+      simInputsEdited = true;
+      simPendingApply = null;
+    });
+  });
+
+  simApplyTempsBtn.addEventListener('click', function () {
+    var payload = {
+      t_sun: simNumInput(simTSun, 30),
+      t_com: simNumInput(simTCom, 28),
+      t_in: simNumInput(simTIn, 30),
+      threshold: simNumInput(simThreshold, 34)
+    };
+    if (publishSim(payload, 'Apply temperatures')) {
+      simPendingApply = payload;
+      simInputsEdited = false;
+    }
+  });
+
+  simBurnerBtn.addEventListener('click', function () {
+    var s = rt.lastState;
+    var burner = !!(s && s.burner);
+    publishSim({ burner: burner ? 0 : 1 }, burner ? 'Burner OFF' : 'Burner ON');
+  });
+
+  simButtonBtn.addEventListener('click', function () {
+    var s = rt.lastState;
+    var button = !!(s && s.sim_button);
+    publishSim({ button: button ? 0 : 1 }, button ? 'Main switch released' : 'Main switch pressed');
+  });
+
   OH.registerView('admin', {
     onShow: updateAdmin,
     onConnectionChanged: updateAdmin,
     onDeviceChanged: updateAdmin,
     onState: function () {
       checkOtaReconnected();
+      updateAdmin();
     },
     onLog: handleLogChunk,
     onOtaStatus: handleOtaStatusText,

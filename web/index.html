@@ -61,27 +61,6 @@
 
   <main>
     <section id="view-control" class="view" data-view="control">
-      <section class="card hero-card" id="deviceCard">
-        <div class="hero-main">
-          <span class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"></use></svg></span>
-          <div>
-            <div class="eyebrow">Device</div>
-            <h2 class="hero-title" id="deviceName">—</h2>
-            <div class="hero-meta">
-              <span class="chip"><span class="chip-label">IP</span><span id="deviceIp">—</span></span>
-              <span class="chip"><span class="chip-label">Firmware</span><span id="fwText">—</span></span>
-              <span class="chip"><span class="chip-label">Uptime</span><span id="uptimeText">—</span></span>
-              <span class="chip"><span class="chip-label">RSSI</span><span id="rssiText">—</span></span>
-            </div>
-          </div>
-        </div>
-        <div class="hero-state">
-          <span class="eyebrow">State</span>
-          <span id="stateFreshness" class="state-value is-stale">No state</span>
-          <span id="lastStateAge" class="small muted">—</span>
-        </div>
-      </section>
-
       <section class="card" id="stateCard">
         <div class="card-head">
           <div class="card-heading">
@@ -93,21 +72,21 @@
           <div class="metric metric-sun">
             <div class="metric-top">
               <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg></span>
-              <span class="label">Sun</span>
+              <span class="label">Solar Energy Water Temp</span>
             </div>
             <div class="value" id="tSun">—</div>
           </div>
           <div class="metric metric-com">
             <div class="metric-top">
               <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-signal"></use></svg></span>
-              <span class="label">Com</span>
+              <span class="label">Return Temperature</span>
             </div>
             <div class="value" id="tCom">—</div>
           </div>
           <div class="metric metric-in">
             <div class="metric-top">
               <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-thermometer"></use></svg></span>
-              <span class="label">In</span>
+              <span class="label">Input Temperature</span>
             </div>
             <div class="value" id="tIn">—</div>
           </div>
@@ -130,21 +109,20 @@
           <div class="indicator-group">
             <div class="group-label">Status</div>
             <div class="indicators">
-              <span id="indGlobal" class="badge">Global: —</span>
-              <span id="indStage1" class="badge">Stage 1: —</span>
-              <span id="indStage2" class="badge">Stage 2: —</span>
-              <span id="indStage3" class="badge">Stage 3: —</span>
-              <span id="indBedroom" class="badge">Bedroom: —</span>
-              <span id="indDebug" class="badge">Debug: —</span>
+              <span id="indGlobal" class="badge">System Status: —</span>
+              <span id="indStage1" class="badge">Warming Pipes</span>
+              <span id="indSolarHeater" class="badge">Solar Energy and Heater</span>
+              <span id="indStage2" class="badge">No More Solar Energy</span>
+              <span id="indStage3" class="badge">Cooling Down</span>
             </div>
           </div>
           <div class="indicator-group">
             <div class="group-label">Outputs</div>
             <div class="indicators">
-              <span id="indPump" class="badge">Pump: —</span>
-              <span id="indHeater" class="badge">Heater: —</span>
-              <span id="indValve" class="badge">Valve: —</span>
-              <span id="indBurner" class="badge">Burner: —</span>
+              <span id="indPump" class="badge">Pump</span>
+              <span id="indHeater" class="badge">Heater</span>
+              <span id="indValve" class="badge">Valve</span>
+              <span id="indBurner" class="badge">Burning Oil</span>
             </div>
           </div>
         </div>
@@ -171,8 +149,8 @@
             <div class="control-group">
               <div class="group-label">Pump and valve</div>
               <div class="controls">
-                <button class="btn cmd-btn" data-cmd="SOL ON" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump / Solenoid ON</button>
-                <button class="btn cmd-btn" data-cmd="SOL OFF" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump / Solenoid OFF</button>
+                <button class="btn cmd-btn" data-cmd="SOL ON" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump ON</button>
+                <button class="btn cmd-btn" data-cmd="SOL OFF" type="button"><svg class="icon" aria-hidden="true"><use href="#i-droplet"></use></svg>Pump OFF</button>
                 <button class="btn cmd-btn" data-cmd="UP" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up"></use></svg>Valve UP</button>
                 <button class="btn cmd-btn" data-cmd="DOWN" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg>Valve DOWN</button>
               </div>
@@ -184,8 +162,6 @@
                 <button class="btn cmd-btn" data-cmd="3" type="button"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>Bedroom / Stage 3</button>
                 <button class="btn cmd-btn" data-cmd="Display On" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Display On</button>
                 <button class="btn cmd-btn" data-cmd="Display Off" type="button"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Display Off</button>
-                <button class="btn cmd-btn" data-cmd="Debug On" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg>Debug On</button>
-                <button class="btn cmd-btn" data-cmd="Debug Off" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg>Debug Off</button>
               </div>
             </div>
           </div>
@@ -250,7 +226,28 @@
         <span class="chip"><span class="chip-label">Heater</span><span id="adminHeater">—</span></span>
         <span class="spacer"></span>
         <a class="btn small ghost" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>Connection</a>
-        <p id="adminNote" class="section-note">Connect in Settings to enable logs and OTA.</p>
+        <p id="adminNote" class="section-note">Connect in Settings to enable logs, OTA and simulation.</p>
+      </section>
+
+      <section class="card hero-card" id="deviceCard">
+        <div class="hero-main">
+          <span class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"></use></svg></span>
+          <div>
+            <div class="eyebrow">Device</div>
+            <h2 class="hero-title" id="deviceName">—</h2>
+            <div class="hero-meta">
+              <span class="chip"><span class="chip-label">IP</span><span id="deviceIp">—</span></span>
+              <span class="chip"><span class="chip-label">Firmware</span><span id="fwText">—</span></span>
+              <span class="chip"><span class="chip-label">Uptime</span><span id="uptimeText">—</span></span>
+              <span class="chip"><span class="chip-label">RSSI</span><span id="rssiText">—</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-state">
+          <span class="eyebrow">State</span>
+          <span id="stateFreshness" class="state-value is-stale">No state</span>
+          <span id="lastStateAge" class="small muted">—</span>
+        </div>
       </section>
 
       <div class="admin-grid">
@@ -301,6 +298,51 @@
           <div id="otaNote" class="section-note">Select a firmware .bin file. Heater must be OFF before flashing.</div>
         </section>
       </div>
+
+      <section class="card" id="simToggleCard">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="head-icon violet"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg></span>
+            <h2>Simulation</h2>
+          </div>
+          <span id="simStatusBadge" class="badge offline">Simulation OFF</span>
+        </div>
+        <div id="simBanner" class="sim-banner">Simulation is OFF. The device uses its real sensors, burner input and button.</div>
+        <div class="row actions-row">
+          <button id="simToggleBtn" class="btn primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span id="simToggleLabel">Enable Simulation</span></button>
+        </div>
+        <div id="simLastCommand" class="last-command">Last: —</div>
+        <p class="help">While simulation is ON the device ignores its real temperature probes, burner sensor and main switch. Pump, heater and valve are forced OFF physically; the dashboard and OLED show what the device would do. Enabling or disabling resets the heating cycle, and simulation always starts OFF after a reboot.</p>
+      </section>
+
+      <section class="card" id="simInputsCard">
+        <div class="card-head">
+          <div class="card-heading">
+            <span class="head-icon amber"><svg class="icon" aria-hidden="true"><use href="#i-thermometer"></use></svg></span>
+            <h2>Simulated inputs</h2>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="field">Sun temperature (°C)
+            <input id="simTSun" type="number" step="0.5" min="-30" max="120" value="30">
+          </label>
+          <label class="field">Com temperature (°C)
+            <input id="simTCom" type="number" step="0.5" min="-30" max="120" value="28">
+          </label>
+          <label class="field">In temperature (°C)
+            <input id="simTIn" type="number" step="0.5" min="-30" max="120" value="30">
+          </label>
+          <label class="field">Threshold (°C)
+            <input id="simThreshold" type="number" step="0.5" min="-20" max="100" value="34">
+          </label>
+        </div>
+        <div class="row actions-row">
+          <button id="simApplyTempsBtn" class="btn small primary" type="button" disabled>Apply values</button>
+          <button id="simBurnerBtn" class="btn small" type="button" disabled>Burner: OFF</button>
+          <button id="simButtonBtn" class="btn small" type="button" disabled>Main switch: LOW (released)</button>
+        </div>
+        <p class="help">Set the three temperatures and threshold by hand, toggle the simulated burner flame, or press and release the simulated main switch. Start and stop the heater from the Control tab.</p>
+      </section>
     </section>
   </main>
 </div>

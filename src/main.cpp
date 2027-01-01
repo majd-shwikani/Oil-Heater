@@ -1,4 +1,6 @@
 #include "main.h"
+#include "hardware.h"
+#include "sim.h"
 #include <ESP8266mDNS.h>
 #include <time.h>
 
@@ -51,6 +53,7 @@ void setup() {
   Log.println("\n\n---------------------------------");
   Log.println("System Booting...");
   Log.println("---------------------------------");
+  simBegin();
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.setTextColor(SSD1306_WHITE);
   display_icon();
@@ -58,9 +61,7 @@ void setup() {
   wifiPortalBegin();
   if (wifiPortalActive()) {
     offline_mode = true;
-    digitalWrite(valve_relay, LOW);
-    digitalWrite(heater_relay, LOW);
-    digitalWrite(pump_relay, LOW);
+    hwRelaysAllOff();
     display.clearDisplay();
     display.setTextSize(1);
     display.setCursor(0, 0);
@@ -69,6 +70,7 @@ void setup() {
     display.println("192.168.4.1");
     display.println("oil-heater.local");
     display.display();
+    hwRelaysAllOff();
     return;
   }
 
@@ -145,15 +147,18 @@ void loop() {
   if (wifiPortalActive()) {
     wifiPortalLoop();
     wifiResetButtonLoop();
-    digitalWrite(valve_relay, LOW);
-    digitalWrite(heater_relay, LOW);
-    digitalWrite(pump_relay, LOW);
+    hwRelaysAllOff();
     return;
   }
 
   ArduinoOTA.handle();
   MDNS.update();
   wifiResetButtonLoop();
+
+  if (simTakeThresholdRecalc()) {
+    temp_get();
+    get_threshold();
+  }
 
   unsigned long currentMillis = millis();
   if (!otaRemoteActive()) {

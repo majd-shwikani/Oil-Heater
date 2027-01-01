@@ -1,4 +1,6 @@
 #include "main.h"
+#include "hardware.h"
+#include "sim.h"
 #include <Updater.h>
 #include <string.h>
 
@@ -92,7 +94,7 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
     publishStatusText("ERROR bad packet");
     return;
   }
-  if (global || stage_1 || stage_2 || stage_3 || digitalRead(heater_state) != HIGH) {
+  if (global || stage_1 || stage_2 || stage_3 || hwBurnerOn()) {
     publishStatusText("ERROR heater active");
     return;
   }
@@ -103,9 +105,9 @@ static void handleStart(const uint8_t* payload, unsigned int len) {
     return;
   }
 
-  digitalWrite(valve_relay, LOW);
-  digitalWrite(heater_relay, LOW);
-  digitalWrite(pump_relay, LOW);
+  hwRelayWrite(valve_relay, LOW);
+  hwRelayWrite(heater_relay, LOW);
+  hwRelayWrite(pump_relay, LOW);
 
   display.clearDisplay();
   display.setTextSize(1);

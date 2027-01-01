@@ -1,7 +1,7 @@
 # Oil Heater Device Manual
 
 ## 1. Overview
-The controller runs the pump, oil-burner heater and solenoid valve from three temperature sensors. Operate it locally with the physical button and OLED display, or remotely through the browser dashboard over MQTT/TLS. The dashboard has three tabs: **Control**, **Settings**, and **Admin**. Wi-Fi credentials are stored on the device; MQTT broker settings are compiled into the firmware.
+The controller runs the pump, oil-burner heater and solenoid valve from three temperature sensors. Operate it locally with the physical button and OLED display, or remotely through the browser dashboard over MQTT/TLS. The dashboard has three tabs: **Control**, **Settings**, and **Admin**; simulation is in the Admin tab. Wi-Fi credentials are stored on the device; MQTT broker settings are compiled into the firmware.
 
 ## 2. Safety First
 - Follow local electrical, plumbing and fuel-burning safety rules.
@@ -80,4 +80,13 @@ Recovery: use 115200-baud USB serial logs, local ArduinoOTA, or USB reflash.
 2. Build and flash: `pio run -e d1_mini -t upload`.
 3. Configure broker authentication and ACLs for the device and dashboard accounts.
 4. Host only static `web/` assets over HTTPS; never publish firmware binaries or `include/secrets.h`.
-5. Topics under `<base>`: `cmd`, `logcmd`, `state`, `events`, `status`, `heartbeat`, `log`, `ota`, `ota_status`.
+5. Topics under `<base>`: `cmd`, `logcmd`, `state`, `events`, `status`, `heartbeat`, `log`, `ota`, `ota_status`, `sim`.
+
+## 11. Simulation Mode
+The single firmware includes a built-in simulator for testing without real temperatures or a real burner. In the **Admin** tab, find the **Simulation** card and use **Enable Simulation**.
+
+- Simulation is always OFF after a reboot. Enabling or disabling it resets the heating cycle and turns all outputs off.
+- While ON, the device ignores the real temperature probes, burner sensor and main switch. Pump, heater and valve are physically held OFF; the OLED shows `SIMULATION ON` and the dashboard shows a Simulation ON banner. Relay states shown in the dashboard are the simulated logical states.
+- **Simulated inputs**: set Sun/Com/In temperatures and threshold, toggle the fake burner flame, or press/release the fake main switch.
+- While simulation is ON the Start/Stop commands in the Control tab operate on the simulated world.
+- `state` includes `sim` and `sim_button`; the `sim` topic accepts JSON controls such as `{"enable":true}`, `{"t_sun":42,"t_com":32,"t_in":38,"threshold":25}`, `{"burner":1}`, `{"button":1}`. No changes are persisted.
